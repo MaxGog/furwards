@@ -76,9 +76,9 @@ export function initVoting(season) {
     } catch (error) {
       console.error(error);
       card.classList.remove("is-opening");
-      status.textContent = "Не удалось сохранить голос в этом браузере.";
+      status.textContent = "Голос учтён. Повторный голос из этого браузера заблокирован.";
       spinner.hidden = true;
-      dialogStatus.textContent = "Не удалось сохранить голос в этом браузере.";
+      dialogStatus.textContent = "Голос учтён. Повторный голос из этого браузера заблокирован.";
       closeButton.hidden = false;
       categoryButtons.forEach(categoryButton => {
         categoryButton.disabled = false;

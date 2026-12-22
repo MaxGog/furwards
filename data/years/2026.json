@@ -128,8 +128,8 @@
           "name": "АйКот"
         },
         {
-          "id": "anlaim",
-          "name": "Анлайм"
+          "id": "unlime",
+          "name": "MetaUnlime"
         }
       ]
     },
@@ -182,8 +182,10 @@
           "name": "Гимли"
         },
         {
-          "id": "upshur",
-          "name": "Апшер"
+          "id": "max-upshur",
+          "name": "Max Upshur",
+          "image": "./assets/images/2026/nominees/max-upshur.jpg",
+          "imageAlt": "Баннер участника Max Upshur"
         },
         {
           "id": "piralis",
@@ -228,8 +230,8 @@
           "name": "Имару"
         },
         {
-          "id": "viani",
-          "name": "Виани"
+          "id": "vianee",
+          "name": "Vianee"
         },
         {
           "id": "myauchan",

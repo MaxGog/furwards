@@ -7,25 +7,21 @@ const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
 function renderNominee(nominee, category, index, selectedNomineeId) {
   const name = escapeHtml(nominee.name);
   const image = nominee.image
-    ? `<img src="${escapeHtml(nominee.image)}" alt="${escapeHtml(nominee.imageAlt || nominee.name)}" loading="lazy">`
-    : `<span class="fursona-initials" aria-hidden="true">${escapeHtml(nominee.name.split(/\s+/).map(part => part[0]).slice(0, 2).join(""))}</span>`;
-  const profileLink = nominee.profileUrl
-    ? `<a class="fursona-link" href="${escapeHtml(nominee.profileUrl)}" target="_blank" rel="noopener noreferrer">Профиль ↗</a>`
-    : "";
+    ? `<img src="${escapeHtml(nominee.image)}" alt="" loading="lazy">`
+    : `<span class="fursona-name-fallback">${name}</span>`;
   const voted = selectedNomineeId === nominee.id;
   const voteRecorded = Boolean(selectedNomineeId);
 
   return `<article class="fursona-card${voted ? " has-vote is-open" : ""}" data-nominee-card="${escapeHtml(nominee.id)}">
     <div class="fursona-foil" aria-hidden="true"><span>CLAY AWARDS · ${String(index + 1).padStart(2, "0")}</span></div>
-    <div class="fursona-photo${nominee.image ? " has-image" : ""}">${image}</div>
+    <div class="fursona-photo${nominee.image ? " has-image" : ""}" data-name="${name}">${image}</div>
     <div class="fursona-details">
-      <div class="fursona-card-kicker">УЧАСТНИК НОМИНАЦИИ</div>
-      <h3>${name}</h3>
-      ${nominee.ownerName ? `<p class="fursona-owner">${escapeHtml(nominee.ownerName)}</p>` : ""}
-      ${nominee.description ? `<p class="fursona-description">${escapeHtml(nominee.description)}</p>` : ""}
-      ${profileLink}
-      <button class="vote-button fursona-vote" type="button" data-vote data-category-id="${escapeHtml(category.id)}" data-nominee-id="${escapeHtml(nominee.id)}" aria-pressed="${voted}"${voteRecorded ? " disabled" : ""}>
-        <span class="vote-label">${voted ? "Голос учтён" : voteRecorded ? "Голос закрыт" : "Голосовать"}</span><span class="vote-arrow" aria-hidden="true">↗</span>
+      <button class="vote-button fursona-vote" type="button" data-vote
+        data-category-id="${escapeHtml(category.id)}"
+        data-nominee-id="${escapeHtml(nominee.id)}"
+        aria-pressed="${voted}"${voteRecorded ? " disabled" : ""}>
+        <span class="vote-label">${voted ? "Голос учтён" : voteRecorded ? "Голос закрыт" : "Голосовать"}</span>
+        <span class="vote-arrow" aria-hidden="true">↗</span>
       </button>
       <div class="fursona-reveal" aria-live="polite"><span aria-hidden="true">✓</span> Голос засчитан</div>
     </div>
@@ -44,13 +40,23 @@ function renderNomination(category, year) {
     <span class="nominee-count">${nominees.length} ${nominees.length === 1 ? "участник" : "участников"}</span>
   </div>
   ${nominees.length
-    ? `<div class="fursona-grid">${cards}</div>`
-    : `<div class="nominees-empty">В этой номинации пока нет участников.</div>`}`;
+      ? `<div class="fursona-grid">${cards}</div>`
+      : `<div class="nominees-empty">В этой номинации пока нет участников.</div>`}`;
 }
 
 export function initNominationList(season) {
   const panel = document.querySelector("#nominees-panel");
   const categoriesById = new Map(season.categories.map(category => [category.id, category]));
+
+  // Fallback: если картинка не загрузилась — показываем полное имя вместо неё
+  panel.addEventListener("error", event => {
+    const img = event.target;
+    if (!img || img.tagName !== "IMG") return;
+    const photo = img.closest(".fursona-photo");
+    if (!photo) return;
+    photo.classList.remove("has-image");
+    photo.innerHTML = `<span class="fursona-name-fallback">${photo.dataset.name || ""}</span>`;
+  }, true);
 
   document.querySelectorAll("[data-open-category]").forEach(button => {
     button.addEventListener("click", () => {

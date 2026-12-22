@@ -264,10 +264,6 @@
         {
           "id": "akai",
           "name": "Акаи"
-        },
-        {
-          "id": "andro",
-          "name": "Андро"
         }
       ]
     },
@@ -283,7 +279,7 @@
         },
         {
           "id": "noya-paramoia",
-          "name": "Нойя Paramoia"
+          "name": "Нойя Paranoia"
         },
         {
           "id": "vianee",

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="CLAY AWARDS — премия сообщества. Выбирай своих участников в номинациях.">
+  <title>CLAY AWARDS</title>
+  <link rel="icon" href="./assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/css/main.css">
+  <link rel="stylesheet" href="./assets/css/awards.css">
+  <script src="./config.js"></script>
+  <script type="module" src="./assets/js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="CLAY AWARDS — главная">
+      <img class="brand-logo" src="./assets/images/2026/clay-awards-logo.jpg" alt="">
+      <span>CLAY AWARDS<span class="brand-dot">.</span></span>
+    </a>
+    <button class="menu-toggle" id="menu-toggle" aria-label="Открыть меню" aria-expanded="false">☰</button>
+    <nav class="main-nav" id="main-nav">
+      <a href="#home" data-nav="home">Главная</a>
+      <a href="#nominations" data-nav="nominations">Номинации</a>
+      <a href="#about" data-nav="about">О премии</a>
+    </nav>
+    <a class="header-cta" href="#nominations">Выбрать номинацию <span>↗</span></a>
+  </header>
+
+  <main id="app">
+    <section class="loading-state"><span class="loader"></span> Загружаем…</section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand brand-small" href="#home">
+      <img class="brand-logo" src="./assets/images/2026/clay-awards-logo.jpg" alt="">
+      <span>CLAY AWARDS<span class="brand-dot">.</span></span>
+    </a>
+    <p>Создано сообществом. Для сообщества.</p>
+    <span class="footer-year">© <span id="current-year"></span> CLAY AWARDS</span>
+  </footer>
+</body>
+</html>

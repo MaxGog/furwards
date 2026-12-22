@@ -1,0 +1,29 @@
+import { loadActiveSeason, loadSiteConfig } from "./core/data.js";
+import { renderHome } from "./pages/pages.js";
+import { initNavigation } from "./core/navigation.js";
+
+const app = document.querySelector("#app");
+
+async function init() {
+  try {
+    const [config, season] = await Promise.all([loadSiteConfig(), loadActiveSeason()]);
+    document.title = `${config.brand} — ${season.year}`;
+    document.querySelector("#current-year").textContent = new Date().getFullYear();
+    initNavigation();
+    app.innerHTML = renderHome({ config, season });
+    document.querySelector(".footer-year").textContent =
+      `© ${new Date().getFullYear()} ${config.brand}`;
+    document.querySelectorAll("[data-nav]").forEach(link => {
+      link.classList.toggle("active", link.hash === location.hash || (!location.hash && link.hash === "#home"));
+    });
+    const { initNominationList } = await import("./features/nomination-list.js");
+    initNominationList(season);
+    const { initVoting } = await import("./features/voting.js");
+    initVoting(season);
+  } catch (error) {
+    console.error(error);
+    app.innerHTML = `<section class="container page-top"><h1>Не удалось загрузить страницу</h1><p>Проверьте JSON-файлы в папке data и запустите сайт через локальный HTTP-сервер.</p></section>`;
+  }
+}
+
+init();

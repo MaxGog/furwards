@@ -1,0 +1,21 @@
+{
+  "brand": "CLAY AWARDS",
+  "tagline": "ПРЕМИЯ СООБЩЕСТВА",
+  "heroTitle": "Выбирай",
+  "heroAccent": "СВОих",
+  "aboutTitle": "Премия без лишнего шума",
+  "about": "CLAY AWARDS — премия сообщества с номинациями для ярких участников и авторов. Выбирай своих фаворитов и отмечай тех, кто запомнился тебе больше всего.",
+  "footerNote": "НУ ОЧЕНЬ СКУЧНАЯ ХУЕТА",
+  "credits": [
+    {
+      "role": "РАЗРАБОТЧИК",
+      "name": "Max Upshur",
+      "url": "https://t.me/maxupshurlive"
+    },
+    {
+      "role": "ОРГАНИЗАТОР",
+      "name": "Hoshi_TC",
+      "url": "https://t.me/hoshitc"
+    }
+  ]
+}

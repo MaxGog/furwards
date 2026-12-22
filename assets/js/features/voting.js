@@ -68,17 +68,17 @@ export function initVoting(season) {
       });
       card.classList.remove("is-opening");
       card.classList.add("is-open", "has-vote");
-      status.textContent = `Голос за «${card.querySelector("h3").textContent}» засчитан. Повторный голос из этого браузера заблокирован.`;
+      status.textContent = `Голос за «${card.querySelector("h3").textContent}» засчитан.`;
       spinner.hidden = true;
       successMark.hidden = false;
-      dialogStatus.textContent = "Голос учтён. Повторный голос из этого браузера заблокирован.";
+      dialogStatus.textContent = "Голос учтён.";
       closeButton.hidden = false;
     } catch (error) {
       console.error(error);
       card.classList.remove("is-opening");
-      status.textContent = "Голос учтён. Повторный голос из этого браузера заблокирован.";
+      status.textContent = "Голос учтён.";
       spinner.hidden = true;
-      dialogStatus.textContent = "Голос учтён. Повторный голос из этого браузера заблокирован.";
+      dialogStatus.textContent = "Голос учтён.";
       closeButton.hidden = false;
       categoryButtons.forEach(categoryButton => {
         categoryButton.disabled = false;

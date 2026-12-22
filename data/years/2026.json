@@ -33,7 +33,8 @@
         },
         {
           "id": "kasper-gilan",
-          "name": "Каспер Гилан"
+          "name": "Каспер Гилан",
+          "image": "./assets/images/2026/nominees/casper.png"
         },
         {
           "id": "levorgis",
@@ -105,7 +106,8 @@
       "nominees": [
         {
           "id": "imaru",
-          "name": "Имару"
+          "name": "Имару",
+          "image": "./assets/images/2026/nominees/imaru.png"
         },
         {
           "id": "dragon-off",
@@ -144,16 +146,13 @@
           "name": "Драгон Офф"
         },
         {
-          "id": "nikita",
-          "name": "Никита"
-        },
-        {
           "id": "flaska",
           "name": "Фласка"
         },
         {
           "id": "mohito",
-          "name": "Мохито"
+          "name": "Мохито",
+          "image": "./assets/images/2026/nominees/mohito.png"
         },
         {
           "id": "fenichka",
@@ -175,11 +174,13 @@
       "nominees": [
         {
           "id": "alex228",
-          "name": "Алекс228"
+          "name": "Алекс228",
+          "image": "./assets/images/2026/nominees/alex.jpg"
         },
         {
           "id": "gimli",
-          "name": "Гимли"
+          "name": "Гимли",
+          "image": "./assets/images/2026/nominees/gilmi.png"
         },
         {
           "id": "max-upshur",
@@ -189,15 +190,18 @@
         },
         {
           "id": "piralis",
-          "name": "Пиралис"
+          "name": "Пиралис",
+          "image": "./assets/images/2026/nominees/piralis.png"
         },
         {
           "id": "volk621",
-          "name": "Волк621"
+          "name": "Волк621",
+          "image": "./assets/images/2026/nominees/dan-wolf.png"
         },
         {
           "id": "puf-ze-dog",
-          "name": "Пуф Зе дог"
+          "name": "Пуф Зе дог",
+          "image": "./assets/images/2026/nominees/puf-the-dog.png"
         }
       ]
     },
@@ -227,15 +231,17 @@
         },
         {
           "id": "imaru",
-          "name": "Имару"
+          "name": "Имару",
+          "image": "./assets/images/2026/nominees/imaru.png"
         },
         {
           "id": "vianee",
-          "name": "Vianee"
+          "name": "Vianee",
+          "image": "./assets/images/2026/nominees/vianee.png"
         },
         {
-          "id": "myauchan",
-          "name": "Мяучан"
+          "id": "veksid",
+          "name": "Вексид"
         }
       ]
     },
@@ -247,7 +253,13 @@
       "nominees": [
         {
           "id": "rainy",
-          "name": "Рейни"
+          "name": "Рейни",
+          "image": "./assets/images/2026/nominees/rainy.png"
+        },
+        {
+          "id": "andro",
+          "name": "Andro",
+          "image": "./assets/images/2026/nominees/andro.png"
         },
         {
           "id": "lip",
@@ -255,7 +267,8 @@
         },
         {
           "id": "ilija",
-          "name": "Илижа"
+          "name": "Илья",
+          "image": "./assets/images/2026/nominees/ilija.png"
         },
         {
           "id": "chodji-pistachio",
@@ -283,7 +296,8 @@
         },
         {
           "id": "vianee",
-          "name": "Vianee"
+          "name": "Vianee",
+          "image": "./assets/images/2026/nominees/vianee.png"
         },
         {
           "id": "makoto",
@@ -293,8 +307,7 @@
     },
     {
       "id": "dishwasher-of-year",
-      "title": "Жирное уёбище",
-      "subtitle": "ВМЕСТО ПОСУДОМОЙКИ",
+      "title": "Жирное чмо",
       "description": "Самый внушительный участник сообщества.",
       "nominees": [
         {
@@ -305,7 +318,8 @@
         },
         {
           "id": "alex228",
-          "name": "Алекс228"
+          "name": "Алекс228",
+          "image": "./assets/images/2026/nominees/alex.jpg"
         },
         {
           "id": "furkinov",
@@ -313,11 +327,13 @@
         },
         {
           "id": "taketa",
-          "name": "Такета"
+          "name": "Такета",
+          "image": "./assets/images/2026/nominees/taketa.png"
         },
         {
           "id": "khvorost",
-          "name": "Хворост"
+          "name": "Хворост",
+          "image": "./assets/images/2026/nominees/hvorost.png"
         }
       ]
     }

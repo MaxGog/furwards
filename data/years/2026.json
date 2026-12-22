@@ -274,7 +274,24 @@
       "title": "Анти-завоз года",
       "subtitle": "АНТИПРЕМИЯ",
       "description": "За самый уверенный заход не в ту сторону.",
-      "nominees": []
+      "nominees": [
+        {
+          "id": "zixhail",
+          "name": "ZixHail"
+        },
+        {
+          "id": "noya-paramoia",
+          "name": "Нойя Paramoia"
+        },
+        {
+          "id": "vianee",
+          "name": "Vianee"
+        },
+        {
+          "id": "makoto",
+          "name": "Makoto"
+        }
+      ]
     },
     {
       "id": "dishwasher-of-year",

@@ -166,6 +166,11 @@
           "id": "puf-the-dog",
           "name": "Пуф",
           "image": "./assets/images/2026/nominees/puf-the-dog.webp"
+        },
+        {
+          "id": "nikitos",
+          "name": "Никитос",
+          "image": "./assets/images/2026/nominees/nikitos.webp"
         }
       ]
     },
@@ -241,8 +246,9 @@
           "image": "./assets/images/2026/nominees/vianee.webp"
         },
         {
-          "id": "veksid",
-          "name": "Вексид"
+          "id": "vexxed",
+          "name": "Вексид",
+          "image": "./assets/images/2026/nominees/vexxed.webp"
         }
       ]
     },
@@ -262,8 +268,9 @@
           "image": "./assets/images/2026/nominees/andro.webp"
         },
         {
-          "id": "lip",
-          "name": "Липа"
+          "id": "leepa",
+          "name": "Липа",
+          "image": "./assets/images/2026/nominees/leepa.webp"
         },
         {
           "id": "ilija",

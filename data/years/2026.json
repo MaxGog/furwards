@@ -348,6 +348,44 @@
           "image": "./assets/images/2026/nominees/hvorost.webp"
         }
       ]
+    },
+    {
+      "id": "dishwasher-of-year",
+      "title": "Это пиздец",
+      "description": "Кайл ебаный еврей",
+      "nominees": [
+        {
+          "id": "pigpaw",
+          "name": "Pigpaw",
+          "image": "./assets/images/2026/nominees/pigpaw.webp",
+          "imageAlt": "Баннер участника Pigpaw"
+        },
+        {
+          "id": "jasper",
+          "name": "Джаспер",
+          "image": "./assets/images/2026/nominees/jasper.webp"
+        },
+        {
+          "id": "scratch",
+          "name": "Скретч",
+          "image": "./assets/images/2026/nominees/scratch.webp"
+        },
+        {
+          "id": "littlesharky",
+          "name": "Литтл Шарки",
+          "image": "./assets/images/2026/nominees/littlesharky.webp"
+        },
+        {
+          "id": "musa",
+          "name": "Мися",
+          "image": "./assets/images/2026/nominees/musa.webp"
+        },
+        {
+          "id": "angryvolk",
+          "name": "Злобный волк",
+          "image": "./assets/images/2026/nominees/angryvolk.webp"
+        }
+      ]
     }
   ],
   "results": []

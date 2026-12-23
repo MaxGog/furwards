@@ -1,7 +1,7 @@
 {
   "year": 2026,
   "status": "voting",
-  "description": "Отмечаем самых ярких персонажей, авторов и легенды нашего сообщества. Выбирай номинацию, знакомься с участниками и голосуй за своих фаворитов",
+  "description": "Отмечаем самых ярких, легендарных долбаёбов и пидарасов нашего сообщества! Результаты будут опубликованы 26 декабря в 16:00 по МСК",
   "voting": {
     "startsAt": null,
     "endsAt": null
@@ -9,47 +9,47 @@
   "resultsPublished": false,
   "sponsor": {
     "name": "Furk VPN",
-    "image": "./assets/images/2026/furk-vpn-sponsor.png",
+    "image": "./assets/images/2026/furk-vpn-sponsor.webp",
     "imageAlt": "Furk VPN — спонсор голосования"
   },
   "categories": [
     {
       "id": "chs-of-year",
       "title": "ЧСВ года",
-      "subtitle": "ПЕРСОНАЖ",
-      "description": "Тот самый главный герой любого разговора.",
+      "description": "Интернет-герой",
       "nominees": [
         {
           "id": "grinya",
           "name": "Гриня",
-          "image": "./assets/images/2026/nominees/grinya.jpg",
+          "image": "./assets/images/2026/nominees/grinya.webp",
           "imageAlt": "Баннер участника Гриня"
         },
         {
           "id": "lampovyi-drakonchik",
           "name": "Ламповый дракончик",
-          "image": "./assets/images/2026/nominees/lampovyi-drakonchik.jpg",
+          "image": "./assets/images/2026/nominees/lampovyi-drakonchik.webp",
           "imageAlt": "Баннер участника Дракончик"
         },
         {
           "id": "kasper-gilan",
           "name": "Каспер Гилан",
-          "image": "./assets/images/2026/nominees/casper.png"
+          "image": "./assets/images/2026/nominees/casper.webp"
         },
         {
           "id": "levorgis",
-          "name": "Леворгис"
+          "name": "Леворгис",
+          "image": "./assets/images/2026/nominees/levorg.webp"
         },
         {
           "id": "eric",
           "name": "Эрик",
-          "image": "./assets/images/2026/nominees/eric.jpg",
+          "image": "./assets/images/2026/nominees/eric.webp",
           "imageAlt": "Баннер участника Эрик"
         },
         {
           "id": "korgi",
           "name": "Корги",
-          "image": "./assets/images/2026/nominees/corqi.jpg",
+          "image": "./assets/images/2026/nominees/corqi.webp",
           "imageAlt": "Баннер участника CORQI"
         }
       ]
@@ -57,43 +57,42 @@
     {
       "id": "pikmi-of-year",
       "title": "Пикми года",
-      "subtitle": "ХАРИЗМА",
-      "description": "Умеет быть в центре внимания — даже когда не просили.",
+      "description": "Покажет и хуй, и жопу",
       "nominees": [
         {
           "id": "rolderios",
           "name": "Ролдериос",
-          "image": "./assets/images/2026/nominees/rolderios.jpg",
+          "image": "./assets/images/2026/nominees/rolderios.webp",
           "imageAlt": "Баннер участника Ролдериос"
         },
         {
           "id": "kirito-ze-bell",
           "name": "Кирито зе белл",
-          "image": "./assets/images/2026/nominees/kirito-bel.jpg",
+          "image": "./assets/images/2026/nominees/kirito-bel.webp",
           "imageAlt": "Баннер участника Kirito Bel"
         },
         {
           "id": "bluby",
           "name": "Блуби",
-          "image": "./assets/images/2026/nominees/bluby.jpg",
+          "image": "./assets/images/2026/nominees/bluby.webp",
           "imageAlt": "Баннер участника Блуби"
         },
         {
           "id": "eric",
           "name": "Эрик",
-          "image": "./assets/images/2026/nominees/eric.jpg",
+          "image": "./assets/images/2026/nominees/eric.webp",
           "imageAlt": "Баннер участника Эрик"
         },
         {
           "id": "rin",
           "name": "Рин",
-          "image": "./assets/images/2026/nominees/rin.jpg",
+          "image": "./assets/images/2026/nominees/rin.webp",
           "imageAlt": "Баннер участника Рин"
         },
         {
           "id": "pazun-fox",
           "name": "Пазун Фокс",
-          "image": "./assets/images/2026/nominees/pazun-fox.jpg",
+          "image": "./assets/images/2026/nominees/pazun-fox.webp",
           "imageAlt": "Баннер участника PazunFox"
         }
       ]
@@ -101,143 +100,145 @@
     {
       "id": "grass-toucher",
       "title": "Потрогай траву",
-      "subtitle": "ОБРАЗ ЖИЗНИ",
-      "description": "Напоминание выйти из сети и увидеться с друзьями.",
+      "description": "Выйди уже из VR чата наконец",
       "nominees": [
         {
           "id": "imaru",
           "name": "Имару",
-          "image": "./assets/images/2026/nominees/imaru.png"
+          "image": "./assets/images/2026/nominees/imaru.webp"
         },
         {
           "id": "dragon-off",
-          "name": "ДрагонОфф"
+          "name": "ДрагонОфф",
+          "image": "./assets/images/2026/nominees/dragonoff.webp"
         },
         {
           "id": "lampovyi-drakosha",
           "name": "Ламповый дракоша",
-          "image": "./assets/images/2026/nominees/lampovyi-drakonchik.jpg",
+          "image": "./assets/images/2026/nominees/lampovyi-drakonchik.webp",
           "imageAlt": "Баннер участника Дракончик"
         },
         {
           "id": "kirito",
           "name": "Кирито",
-          "image": "./assets/images/2026/nominees/kirito-bel.jpg",
+          "image": "./assets/images/2026/nominees/kirito-bel.webp",
           "imageAlt": "Баннер участника Kirito Bel"
         },
         {
           "id": "aikot",
-          "name": "АйКот"
+          "name": "АйКот",
+          "image": "./assets/images/2026/nominees/aykot.webp"
         },
         {
           "id": "unlime",
-          "name": "MetaUnlime"
+          "name": "MetaUnlime",
+          "image": "./assets/images/2026/nominees/unlime.webp"
         }
       ]
     },
     {
       "id": "who-is-that",
       "title": "Кто это нахуй?",
-      "subtitle": "ЗАГАДКА ГОДА",
-      "description": "Лицо знакомое, контекст — совершенно нет.",
+      "description": "Бля, впервые слышу. Иди нахуй",
       "nominees": [
         {
           "id": "dragon-off",
-          "name": "Драгон Офф"
+          "name": "Драгон Офф",
+          "image": "./assets/images/2026/nominees/dragonoff.webp"
         },
         {
           "id": "flaska",
-          "name": "Фласка"
+          "name": "Фласка",
+          "image": "./assets/images/2026/nominees/flaski.webp"
         },
         {
           "id": "mohito",
           "name": "Мохито",
-          "image": "./assets/images/2026/nominees/mohito.png"
+          "image": "./assets/images/2026/nominees/mohito.webp"
         },
         {
           "id": "fenichka",
           "name": "Феничка",
-          "image": "./assets/images/2026/nominees/feni4ka.jpg",
+          "image": "./assets/images/2026/nominees/feni4ka.webp",
           "imageAlt": "Баннер участника feni4ka_"
         },
         {
-          "id": "puf",
-          "name": "Пуф"
+          "id": "puf-the-dog",
+          "name": "Пуф",
+          "image": "./assets/images/2026/nominees/puf-the-dog.webp"
         }
       ]
     },
     {
       "id": "privatka-of-year",
       "title": "Приватка года",
-      "subtitle": "МЕСТО ВСТРЕЧИ",
-      "description": "Легендарное место, где всегда что-то происходит.",
+      "description": "Легендарное место",
       "nominees": [
         {
           "id": "alex228",
           "name": "Алекс228",
-          "image": "./assets/images/2026/nominees/alex.jpg"
+          "image": "./assets/images/2026/nominees/alex.webp"
         },
         {
           "id": "gimli",
           "name": "Гимли",
-          "image": "./assets/images/2026/nominees/gilmi.png"
+          "image": "./assets/images/2026/nominees/gilmi.webp"
         },
         {
           "id": "max-upshur",
           "name": "Max Upshur",
-          "image": "./assets/images/2026/nominees/max-upshur.jpg",
+          "image": "./assets/images/2026/nominees/max-upshur.webp",
           "imageAlt": "Баннер участника Max Upshur"
         },
         {
           "id": "piralis",
           "name": "Пиралис",
-          "image": "./assets/images/2026/nominees/piralis.png"
+          "image": "./assets/images/2026/nominees/piralis.webp"
         },
         {
           "id": "volk621",
           "name": "Волк621",
-          "image": "./assets/images/2026/nominees/dan-wolf.png"
+          "image": "./assets/images/2026/nominees/dan-wolf.webp"
         },
         {
           "id": "puf-ze-dog",
           "name": "Пуф Зе дог",
-          "image": "./assets/images/2026/nominees/puf-the-dog.png"
+          "image": "./assets/images/2026/nominees/puf-the-dog.webp"
         }
       ]
     },
     {
       "id": "clown-of-year",
       "title": "Клоун года",
-      "subtitle": "ШОУМЕН",
-      "description": "Поднимает настроение, иногда даже случайно.",
+      "description": "Просто пошёл в пизду",
       "nominees": [
         {
           "id": "hoshi",
           "name": "Хоши",
-          "image": "./assets/images/2026/nominees/hoshi.jpg",
+          "image": "./assets/images/2026/nominees/hoshi.webp",
           "imageAlt": "Баннер участника HOSHI"
         },
         {
           "id": "eric",
           "name": "Эрик",
-          "image": "./assets/images/2026/nominees/eric.jpg",
+          "image": "./assets/images/2026/nominees/eric.webp",
           "imageAlt": "Баннер участника Эрик"
         },
         {
           "id": "bluby",
           "name": "Блуби",
-          "image": "./assets/images/2026/nominees/bluby.jpg",
+          "image": "./assets/images/2026/nominees/bluby.webp",
           "imageAlt": "Баннер участника Блуби"
         },
         {
           "id": "imaru",
           "name": "Имару",
-          "image": "./assets/images/2026/nominees/imaru.png"
+          "image": "./assets/images/2026/nominees/imaru.webp"
         },
         {
           "id": "vianee",
           "name": "Vianee",
-          "image": "./assets/images/2026/nominees/vianee.png"
+          "image": "./assets/images/2026/nominees/vianee.webp"
         },
         {
           "id": "veksid",
@@ -248,18 +249,17 @@
     {
       "id": "awkward-moment",
       "title": "Криворукое чмо",
-      "subtitle": "ФЕЙЛ ГОДА",
-      "description": "Когда план был надёжный, как швейцарские часы.",
+      "description": "Типа художник, но долбаёб",
       "nominees": [
         {
           "id": "rainy",
           "name": "Рейни",
-          "image": "./assets/images/2026/nominees/rainy.png"
+          "image": "./assets/images/2026/nominees/rainy.webp"
         },
         {
           "id": "andro",
           "name": "Andro",
-          "image": "./assets/images/2026/nominees/andro.png"
+          "image": "./assets/images/2026/nominees/andro.webp"
         },
         {
           "id": "lip",
@@ -268,72 +268,77 @@
         {
           "id": "ilija",
           "name": "Илья",
-          "image": "./assets/images/2026/nominees/ilija.png"
+          "image": "./assets/images/2026/nominees/ilija.webp"
         },
         {
           "id": "chodji-pistachio",
-          "name": "Чоджи фисташка"
+          "name": "Чоджи фисташка",
+          "image": "./assets/images/2026/nominees/choji.webp"
         },
         {
           "id": "akai",
-          "name": "Акаи"
+          "name": "Акаи",
+          "image": "./assets/images/2026/nominees/akai.webp"
         }
       ]
     },
     {
       "id": "anti-forever",
       "title": "Анти-завоз года",
-      "subtitle": "АНТИПРЕМИЯ",
-      "description": "За самый уверенный заход не в ту сторону.",
+      "description": "Ой, а это что, кокос?!",
       "nominees": [
         {
           "id": "zixhail",
-          "name": "ZixHail"
+          "name": "ZixHail",
+          "image": "./assets/images/2026/nominees/zix.webp"
         },
         {
           "id": "noya-paramoia",
-          "name": "Нойя Paranoia"
+          "name": "Нойя Paranoia",
+          "image": "./assets/images/2026/nominees/paramoia.webp"
         },
         {
           "id": "vianee",
           "name": "Vianee",
-          "image": "./assets/images/2026/nominees/vianee.png"
+          "image": "./assets/images/2026/nominees/vianee.webp"
         },
         {
           "id": "makoto",
-          "name": "Makoto"
+          "name": "Makoto",
+          "image": "./assets/images/2026/nominees/makoto.webp"
         }
       ]
     },
     {
       "id": "dishwasher-of-year",
       "title": "Жирное чмо",
-      "description": "Самый внушительный участник сообщества.",
+      "description": "Картман! Я тебе нос сломаю!",
       "nominees": [
         {
           "id": "max-upshur",
           "name": "Max Upshur",
-          "image": "./assets/images/2026/nominees/max-upshur.jpg",
+          "image": "./assets/images/2026/nominees/max-upshur.webp",
           "imageAlt": "Баннер участника Max Upshur"
         },
         {
           "id": "alex228",
           "name": "Алекс228",
-          "image": "./assets/images/2026/nominees/alex.jpg"
+          "image": "./assets/images/2026/nominees/alex.webp"
         },
         {
-          "id": "furkinov",
-          "name": "Фурркинов"
+          "id": "furkkinov",
+          "name": "Фурккинов",
+          "image": "./assets/images/2026/nominees/furkkinov.webp"
         },
         {
           "id": "taketa",
           "name": "Такета",
-          "image": "./assets/images/2026/nominees/taketa.png"
+          "image": "./assets/images/2026/nominees/taketa.webp"
         },
         {
           "id": "khvorost",
           "name": "Хворост",
-          "image": "./assets/images/2026/nominees/hvorost.png"
+          "image": "./assets/images/2026/nominees/hvorost.webp"
         }
       ]
     }

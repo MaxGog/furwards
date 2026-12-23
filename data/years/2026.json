@@ -180,11 +180,6 @@
       "description": "Легендарное место",
       "nominees": [
         {
-          "id": "alex228",
-          "name": "Алекс228",
-          "image": "./assets/images/2026/nominees/alex.webp"
-        },
-        {
           "id": "gimli",
           "name": "Гимли",
           "image": "./assets/images/2026/nominees/gilmi.webp"

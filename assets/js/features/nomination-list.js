@@ -48,7 +48,6 @@ export function initNominationList(season) {
   const panel = document.querySelector("#nominees-panel");
   const categoriesById = new Map(season.categories.map(category => [category.id, category]));
 
-  // Fallback: если картинка не загрузилась — показываем полное имя вместо неё
   panel.addEventListener("error", event => {
     const img = event.target;
     if (!img || img.tagName !== "IMG") return;

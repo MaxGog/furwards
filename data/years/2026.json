@@ -8,9 +8,9 @@
   },
   "resultsPublished": false,
   "sponsor": {
-    "name": "Furk VPN",
-    "image": "./assets/images/2026/furk-vpn-sponsor.webp",
-    "imageAlt": "Furk VPN — спонсор голосования"
+    "name": "Лучший 'проект' года",
+    "image": "./assets/images/2026/sponsor2026.webp",
+    "imageAlt": "Баннер лучшего 'проекта' года"
   },
   "categories": [
     {
@@ -161,11 +161,6 @@
           "name": "Феничка",
           "image": "./assets/images/2026/nominees/feni4ka.webp",
           "imageAlt": "Баннер участника feni4ka_"
-        },
-        {
-          "id": "puf-the-dog",
-          "name": "Пуф",
-          "image": "./assets/images/2026/nominees/puf-the-dog.webp"
         },
         {
           "id": "nikitos",

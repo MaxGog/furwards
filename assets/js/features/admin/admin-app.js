@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "../services/supabase.js";
+import { supabase, isSupabaseConfigured } from "../../services/supabase.js";
 import {
     adminListSeasons, adminGetSeason, adminListFursonas,
     adminCreateSeason, adminUpdateSeason,
@@ -6,7 +6,7 @@ import {
     adminAddNominee, adminSetNomineeApproved, adminDeleteNominee,
     adminCreateFursona,
     adminVoteResults, adminPublishSeason
-} from "../services/admin-repository.js";
+} from "../../services/admin-repository.js";
 import {
     renderLogin, renderNoAccess, renderNotFound,
     renderSeasonsList, renderSeasonDetail, renderFursonasList, renderPublish
@@ -14,9 +14,6 @@ import {
 
 const app = document.querySelector("#admin-app");
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function toast(message, kind = "error") {
     const el = document.createElement("div");
@@ -30,10 +27,8 @@ function formToObject(form) {
     const fd = new FormData(form);
     const obj = {};
     for (const [k, v] of fd.entries()) {
-        // checkbox → "on" / отсутствует; bool поля обрабатываем отдельно
         obj[k] = typeof v === "string" ? v.trim() : v;
     }
-    // Checkbox "is_active" — если не отмечен, FormData его не содержит
     if (form.querySelector('input[name="is_active"]')) {
         obj.is_active = form.querySelector('input[name="is_active"]').checked;
     }
@@ -46,9 +41,6 @@ function localToIso(value) {
     return isNaN(d) ? null : d.toISOString();
 }
 
-// ---------------------------------------------------------------------------
-// Auth check
-// ---------------------------------------------------------------------------
 
 async function ensureAdmin() {
     if (!isSupabaseConfigured) {
@@ -67,10 +59,6 @@ async function ensureAdmin() {
     }
     return true;
 }
-
-// ---------------------------------------------------------------------------
-// Views
-// ---------------------------------------------------------------------------
 
 async function viewSeasons() {
     const seasons = await adminListSeasons();
@@ -96,10 +84,6 @@ async function viewPublish(seasonId) {
     app.innerHTML = renderPublish(season, results);
 }
 
-// ---------------------------------------------------------------------------
-// Router
-// ---------------------------------------------------------------------------
-
 async function renderRoute() {
     if (!(await ensureAdmin())) return;
 
@@ -117,10 +101,6 @@ async function renderRoute() {
         toast(error?.message ?? "Ошибка загрузки");
     }
 }
-
-// ---------------------------------------------------------------------------
-// Actions (delegated on #admin-app)
-// ---------------------------------------------------------------------------
 
 async function handleSubmit(event) {
     const form = event.target.closest("[data-action]");
@@ -284,10 +264,6 @@ async function handleClick(event) {
         toast(error?.message ?? "Ошибка");
     }
 }
-
-// ---------------------------------------------------------------------------
-// Boot
-// ---------------------------------------------------------------------------
 
 app.addEventListener("submit", handleSubmit);
 app.addEventListener("click", handleClick);

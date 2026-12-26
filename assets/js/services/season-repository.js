@@ -1,5 +1,4 @@
 import { supabase, isSupabaseConfigured } from "./supabase.js";
-import { loadYearData } from "../core/data.js";
 
 const SEASON_SELECT = `
   id, year, title, slug, description, status, voting_starts_at, voting_ends_at, results_published_at,

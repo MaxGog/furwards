@@ -590,7 +590,7 @@ furwards/
 
 - **Организатор:** Hoshi_TC — [Telegram](https://t.me/hoshitc)
 - **Разработчик:** Max Upshur — [Telegram](https://t.me/maxupshurlive)
-- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furwards/issues)
-- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furwards/discussions)
+- **Issues:** [github.com/maxgog/furwards/issues](https://github.com/maxgog/furwards/issues)
+- **Discussions:** [github.com/maxgog/furwards/discussions](https://github.com/maxgog/furwards/discussions)
 
 По вопросам безопасности — приватно, через GitHub profile или Telegram.

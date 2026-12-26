@@ -1,60 +1,34 @@
+/* ============================================================ */
+/* Local color tokens (extends main.css / awards.css)            */
+/* ============================================================ */
+
+:root {
+    --admin-accent-hover: #81ffc7;
+    /* hover на акцентных кнопках */
+    --admin-accent-soft: rgba(66, 229, 161, .15);
+    /* фон бейджа «одобрен» */
+    --admin-accent-border: rgba(66, 229, 161, .5);
+    /* рамка toast--ok */
+    --admin-danger: #ff5959;
+    --admin-danger-soft: rgba(255, 89, 89, .1);
+    --admin-danger-border: rgba(255, 89, 89, .4);
+    --admin-warn: #ffb954;
+    --admin-warn-soft: rgba(255, 185, 84, .15);
+}
+
+/* ============================================================ */
+/* Layout                                                        */
+/* ============================================================ */
+
 .admin-shell {
     display: flex;
     min-height: 100vh;
 }
 
-.admin-sidebar {
-    width: 220px;
-    flex-shrink: 0;
-    padding: 24px 20px;
-    background: var(--panel);
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.admin-sidebar .admin-brand {
-    font-weight: 800;
-    font-size: 16px;
-    letter-spacing: .06em;
-    margin-bottom: 20px;
-}
-
-.admin-sidebar a {
-    display: block;
-    padding: 9px 12px;
-    border-radius: 8px;
-    font-size: 13px;
-    color: var(--muted);
-}
-
-.admin-sidebar a:hover {
-    background: var(--panel-2);
-    color: var(--text);
-}
-
-.admin-sidebar a.active {
-    background: var(--panel-2);
-    color: var(--accent);
-}
-
-.admin-sidebar .admin-logout {
-    background: none;
-    border: 1px solid var(--line);
-    color: var(--muted);
-    padding: 8px 12px;
-    border-radius: 8px;
-    cursor: pointer;
-}
-
-.admin-sidebar .admin-logout:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
 .admin-main {
     flex: 1;
+    min-width: 0;
+    /* чтобы flex-child не распирал контейнер */
     padding: 32px 40px;
     max-width: 1200px;
 }
@@ -79,6 +53,94 @@
     text-transform: uppercase;
 }
 
+.admin-muted {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ============================================================ */
+/* Sidebar                                                       */
+/* ============================================================ */
+
+.admin-sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    padding: 24px 20px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.admin-brand {
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: .06em;
+    margin-bottom: 20px;
+}
+
+.admin-sidebar a {
+    display: block;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.admin-sidebar a:hover {
+    background: var(--panel-2);
+    color: var(--text);
+}
+
+.admin-sidebar a.active {
+    background: var(--panel-2);
+    color: var(--accent);
+}
+
+.admin-sidebar-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.admin-email {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: .75;
+    margin-bottom: 2px;
+}
+
+.admin-sidebar-link,
+.admin-logout {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: none;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+}
+
+.admin-sidebar-link:hover,
+.admin-logout:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* ============================================================ */
+/* Breadcrumbs                                                   */
+/* ============================================================ */
+
 .admin-crumbs {
     font-size: 12px;
     color: var(--muted);
@@ -92,6 +154,10 @@
 .admin-crumbs a:hover {
     text-decoration: underline;
 }
+
+/* ============================================================ */
+/* Tables                                                        */
+/* ============================================================ */
 
 .admin-table {
     width: 100%;
@@ -131,6 +197,10 @@
     color: var(--accent);
 }
 
+/* ============================================================ */
+/* Badges                                                        */
+/* ============================================================ */
+
 .admin-badge {
     display: inline-block;
     padding: 3px 8px;
@@ -138,22 +208,27 @@
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .06em;
+    white-space: nowrap;
 }
 
 .admin-badge--ok {
-    background: rgba(200, 241, 105, .15);
+    background: var(--admin-accent-soft);
     color: var(--accent);
 }
 
 .admin-badge--warn {
-    background: rgba(255, 185, 84, .15);
-    color: #ffb954;
+    background: var(--admin-warn-soft);
+    color: var(--admin-warn);
 }
 
 .admin-badge--muted {
     background: rgba(255, 255, 255, .06);
     color: var(--muted);
 }
+
+/* ============================================================ */
+/* Forms                                                         */
+/* ============================================================ */
 
 .admin-form {
     display: grid;
@@ -176,7 +251,9 @@
 
 .admin-form input,
 .admin-form select,
-.admin-form textarea {
+.admin-form textarea,
+.admin-inline-form input,
+.admin-inline-form select {
     padding: 8px 11px;
     background: var(--bg);
     color: var(--text);
@@ -186,6 +263,13 @@
     font-size: 13px;
 }
 
+.admin-inline-form input,
+.admin-inline-form select {
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+}
+
 .admin-form textarea {
     min-height: 60px;
     resize: vertical;
@@ -193,21 +277,27 @@
 
 .admin-form input:focus,
 .admin-form select:focus,
-.admin-form textarea:focus {
+.admin-form textarea:focus,
+.admin-inline-form input:focus,
+.admin-inline-form select:focus {
     outline: none;
     border-color: var(--accent);
 }
 
-.admin-form .admin-row {
+.admin-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
 }
 
-.admin-form .admin-actions {
+.admin-actions {
     display: flex;
     gap: 10px;
 }
+
+/* ============================================================ */
+/* Buttons                                                       */
+/* ============================================================ */
 
 .admin-btn {
     padding: 9px 16px;
@@ -216,12 +306,13 @@
     background: var(--accent);
     color: #171a12;
     font-weight: 700;
-    cursor: pointer;
     font-size: 13px;
+    cursor: pointer;
+    transition: background .15s;
 }
 
 .admin-btn:hover {
-    background: #d8ff83;
+    background: var(--admin-accent-hover);
 }
 
 .admin-btn--ghost {
@@ -233,17 +324,46 @@
 .admin-btn--ghost:hover {
     border-color: var(--accent);
     color: var(--accent);
+    background: none;
 }
 
 .admin-btn--danger {
     background: transparent;
-    border: 1px solid rgba(255, 89, 89, .4);
-    color: #ff5959;
+    border: 1px solid var(--admin-danger-border);
+    color: var(--admin-danger);
 }
 
 .admin-btn--danger:hover {
-    background: rgba(255, 89, 89, .1);
+    background: var(--admin-danger-soft);
 }
+
+.admin-inline-form {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 10px 0;
+}
+
+.admin-inline-form button {
+    padding: 7px 12px;
+    border-radius: 7px;
+    border: 0;
+    background: var(--accent);
+    color: #171a12;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.admin-inline-form button:hover {
+    background: var(--admin-accent-hover);
+}
+
+/* ============================================================ */
+/* Categories (details accordion)                                */
+/* ============================================================ */
 
 .admin-category {
     background: var(--panel);
@@ -285,38 +405,9 @@
     padding: 0 18px 18px;
 }
 
-.admin-inline-form {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin: 10px 0;
-}
-
-.admin-inline-form input,
-.admin-inline-form select {
-    padding: 7px 10px;
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    font-size: 12px;
-}
-
-.admin-inline-form button {
-    padding: 7px 12px;
-    border-radius: 7px;
-    border: 0;
-    background: var(--accent);
-    color: #171a12;
-    font-weight: 700;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.admin-inline-form button:hover {
-    background: #d8ff83;
-}
+/* ============================================================ */
+/* Nominees                                                      */
+/* ============================================================ */
 
 .admin-nominee-list {
     list-style: none;
@@ -349,6 +440,7 @@
     background: none;
     color: var(--text);
     cursor: pointer;
+    transition: border-color .15s, color .15s;
 }
 
 .admin-nominee button:hover {
@@ -357,9 +449,13 @@
 }
 
 .admin-nominee button.admin-danger:hover {
-    border-color: #ff5959;
-    color: #ff5959;
+    border-color: var(--admin-danger);
+    color: var(--admin-danger);
 }
+
+/* ============================================================ */
+/* Messages / Login                                              */
+/* ============================================================ */
 
 .admin-message {
     padding: 48px 40px;
@@ -382,6 +478,13 @@
     font-size: 14px;
 }
 
+.admin-message .admin-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 8px;
+}
+
 .admin-login {
     min-height: 100vh;
     display: grid;
@@ -402,6 +505,10 @@
     margin: 0 0 24px;
     text-align: center;
 }
+
+/* ============================================================ */
+/* Publish cards                                                 */
+/* ============================================================ */
 
 .admin-publish {
     display: grid;
@@ -433,6 +540,10 @@
     font-weight: 700;
 }
 
+/* ============================================================ */
+/* Toast                                                         */
+/* ============================================================ */
+
 .admin-toast {
     position: fixed;
     top: 20px;
@@ -445,73 +556,72 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
     z-index: 100;
     max-width: 400px;
+    animation: admin-toast-in .2s ease-out;
 }
 
 .admin-toast--error {
-    border-color: rgba(255, 89, 89, .5);
+    border-color: var(--admin-danger-border);
     color: #ff8b8b;
 }
 
 .admin-toast--ok {
-    border-color: rgba(200, 241, 105, .5);
+    border-color: var(--admin-accent-border);
     color: var(--accent);
 }
 
-.admin-muted {
-    color: var(--muted);
-    font-size: 12px;
+@keyframes admin-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
 }
 
-.admin-sidebar-footer {
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+/* ============================================================ */
+/* Focus styles (a11y)                                           */
+/* ============================================================ */
+
+.admin-btn:focus-visible,
+.admin-sidebar a:focus-visible,
+.admin-sidebar-link:focus-visible,
+.admin-logout:focus-visible,
+.admin-nominee button:focus-visible,
+.admin-inline-form button:focus-visible,
+.admin-form input:focus-visible,
+.admin-form select:focus-visible,
+.admin-form textarea:focus-visible,
+.admin-inline-form input:focus-visible,
+.admin-inline-form select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
-.admin-sidebar-footer .admin-logout {
-    margin-top: 0;
-    text-align: left;
+/* ============================================================ */
+/* Reduced motion                                                */
+/* ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .admin-sidebar a,
+    .admin-btn,
+    .admin-logout,
+    .admin-sidebar-link,
+    .admin-nominee button,
+    .admin-inline-form button,
+    .admin-toast,
+    .admin-category>summary::before {
+        transition: none !important;
+        animation: none !important;
+    }
 }
 
-.admin-sidebar-footer .admin-logout:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
-.admin-email {
-    font-size: 11px;
-    color: var(--muted);
-    padding: 0 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    opacity: .75;
-    margin-bottom: 2px;
-}
-
-.admin-sidebar-link {
-    display: block;
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 13px;
-    color: var(--muted);
-    border: 1px solid var(--line);
-    text-align: center;
-    text-decoration: none;
-}
-
-.admin-sidebar-link:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
-.admin-message .admin-actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    margin-top: 8px;
-}
+/* ============================================================ */
+/* Responsive                                                    */
+/* ============================================================ */
 
 @media (max-width: 760px) {
     .admin-shell {
@@ -523,22 +633,46 @@
         flex-direction: row;
         overflow-x: auto;
         padding: 12px;
+        gap: 8px;
+        align-items: center;
+        /* прячем скроллбар у горизонтального меню */
+        scrollbar-width: none;
+        -ms-overflow-style: none;
     }
 
-    .admin-sidebar .admin-brand {
+    .admin-sidebar::-webkit-scrollbar {
         display: none;
     }
 
-    .admin-sidebar .admin-logout {
-        margin-left: auto;
+    .admin-brand {
+        display: none;
+    }
+
+    .admin-sidebar-footer {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
         margin-top: 0;
+        margin-left: auto;
+        /* прижимаем футер к правому краю */
+    }
+
+    .admin-email {
+        display: none;
+    }
+
+    .admin-sidebar-link,
+    .admin-logout {
+        padding: 7px 10px;
+        font-size: 12px;
+        white-space: nowrap;
     }
 
     .admin-main {
         padding: 20px;
     }
 
-    .admin-form .admin-row {
+    .admin-row {
         grid-template-columns: 1fr;
     }
 }

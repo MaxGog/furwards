@@ -9,3 +9,9 @@ supabase
 node_modules
 coverage
 dist
+.gitignore
+*.md
+supabase/
+tests/
+Makefile
+compose.yaml

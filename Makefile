@@ -1,17 +1,13 @@
-.PHONY: up backend frontend down db-reset
+.PHONY: up backend frontend down db-reset status logs typegen test
 
-up: backend
-	docker compose up --build
+status:
+	supabase status
 
-backend:
-	supabase start
+logs:
+	docker compose logs -f frontend
 
-frontend:
-	docker compose up --build
+typegen:
+	supabase gen types typescript --local > src/database.types.ts
 
-down:
-	docker compose down
-	supabase stop
-
-db-reset:
-	supabase db reset
+test:
+	supabase db reset --no-seed && supabase test db

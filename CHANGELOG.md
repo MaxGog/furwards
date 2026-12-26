@@ -21,6 +21,7 @@
 - `index.html` — `#auth-slot` в шапке; удалён Cloudflare beacon (не нужен локально, даёт CORS-ошибку).
 - Миграция `20261226000000_venue_and_banner.sql`: `categories.banner_url`; venue-поля на `seasons` (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`); enum `venue_kind`; view `season_ceremony`.
 - Документация синхронизирована с интегрированным frontend: `README.md`, `SECURITY.md`, `ARCHITECTURE.md`, `DEMO.md`, `CONTENT_GUIDE.md`, `DATABASE.md`.
+- `admin_* RPC`, миграция `20261226000001_admin_rpc.sql`
 
 ### Changed
 

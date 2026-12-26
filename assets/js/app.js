@@ -12,6 +12,10 @@ async function init() {
     document.title = `${config.brand} — ${season.year}`;
     document.querySelector("#current-year").textContent = new Date().getFullYear();
     initNavigation();
+    const { initAuthWidget } = await import("./features/auth/auth-widget.js");
+    await initAuthWidget();
+    const { getMyVotes } = await import("./services/vote-service.js");
+    const myVotes = await getMyVotes(season.id).catch(() => ({}));
     app.innerHTML = renderHome({ config, season });
     document.querySelector(".footer-year").textContent =
       `© ${new Date().getFullYear()} ${config.brand}`;

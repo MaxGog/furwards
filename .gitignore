@@ -12,3 +12,4 @@ supabase/.env
 !.env.example
 .vscode/
 .idea/
+supabase/snippets/

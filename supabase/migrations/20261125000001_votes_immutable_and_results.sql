@@ -1,20 +1,21 @@
 -- Furwards: immutable votes, admin-only live results, post-completion publication.
--- Apply after 202611250001_initial_schema.sql.
+--
+-- Applies on top of 20261125000000_initial_schema.sql.
+--
+-- * cast_vote() becomes insert-only: the first vote wins, a duplicate
+--   attempt raises 23505 instead of silently replacing the nominee.
+-- * Locks the season row (FOR SHARE) while validating, so an admin cannot
+--   close the season concurrently between the check and the vote insert.
+-- * Rejects inactive categories and unapproved nominees with 22023.
+-- * Live aggregates move behind admin_vote_results() (admin-checked).
+-- * Public aggregates are exposed via public_vote_results only after
+--   completion + publication, with security_barrier to prevent predicate
+--   leaks through the view.
 
--- Keep the legacy enum value 'moderator' for migration compatibility, but
--- only admins receive staff privileges in the two-role application model.
-create or replace function public.is_staff()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select public.is_admin();
-$$;
+-- -----------------------------------------------------------------------------
+-- cast_vote: immutable, one-vote-per-category
+-- -----------------------------------------------------------------------------
 
--- A vote is immutable: the first successful insert wins. A duplicate attempt
--- returns a conflict instead of replacing the existing nominee.
 create or replace function public.cast_vote(
   p_season_id uuid,
   p_category_id uuid,
@@ -33,8 +34,6 @@ begin
     raise exception 'Authentication required' using errcode = '28000';
   end if;
 
-  -- Lock the season row while validating and inserting, so an admin cannot
-  -- close the season concurrently between the check and the vote insert.
   select * into v_season
   from public.seasons
   where id = p_season_id
@@ -90,12 +89,14 @@ begin
 end;
 $$;
 
--- Do not leave the RPC executable by anonymous/public roles.
 revoke all on function public.cast_vote(uuid, uuid, uuid) from public;
 revoke all on function public.cast_vote(uuid, uuid, uuid) from anon;
 grant execute on function public.cast_vote(uuid, uuid, uuid) to authenticated;
 
--- Live aggregates are available only through this admin-checked function.
+-- -----------------------------------------------------------------------------
+-- admin_vote_results: live aggregates behind an admin check
+-- -----------------------------------------------------------------------------
+
 create or replace function public.admin_vote_results(p_season_id uuid default null)
 returns table (
   season_id uuid,
@@ -126,9 +127,12 @@ revoke all on function public.admin_vote_results(uuid) from public;
 revoke all on function public.admin_vote_results(uuid) from anon;
 grant execute on function public.admin_vote_results(uuid) to authenticated;
 
--- Public aggregates appear only after an admin has completed and published
--- the season. During voting, only admin_vote_results() exposes live counts.
-create or replace view public.public_vote_results as
+-- -----------------------------------------------------------------------------
+-- public_vote_results: aggregated results, only after completion + publication
+-- -----------------------------------------------------------------------------
+
+create or replace view public.public_vote_results
+with (security_barrier = true) as
 select
   v.season_id,
   v.category_id,
@@ -138,6 +142,7 @@ from public.votes v
 join public.seasons s on s.id = v.season_id
 where s.status in ('completed', 'archived')
   and s.results_published_at is not null
- group by v.season_id, v.category_id, v.nominee_id;
+group by v.season_id, v.category_id, v.nominee_id;
 
+revoke all on public.public_vote_results from public;
 grant select on public.public_vote_results to anon, authenticated;

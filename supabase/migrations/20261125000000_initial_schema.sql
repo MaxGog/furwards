@@ -1,5 +1,4 @@
--- Furwards initial schema (PostgreSQL / Supabase)
-create extension if not exists pgcrypto;
+-- Furwards baseline schema (PostgreSQL / Supabase)
 
 create type public.user_role as enum ('voter', 'moderator', 'admin');
 create type public.season_status as enum ('draft', 'nominations', 'voting', 'completed', 'archived');

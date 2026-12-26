@@ -27,30 +27,35 @@
 - Статический frontend на HTML/CSS/Vanilla JS.
 - Frontend подключён к Supabase:
   - `services/supabase.js` — клиент `@supabase/supabase-js@2` (ESM через jsDelivr).
-  - `services/season-repository.js` — чтение сезона, категорий, номинантов; JSON fallback при пустом `config.js`.
+  - `services/season-repository.js` — чтение сезона, категорий, номинантов; JSON fallback при пустом `config.js`. Использует `.maybeSingle()` — при пустой таблице `seasons` даёт читаемую ошибку вместо `PGRST116`.
   - `services/vote-service.js` — `castVote()` (RPC `cast_vote`), `getMyVotes()`, `signOut()`.
   - `features/auth/auth-widget.js` — email/password sign in / sign up / sign out.
+- Админ-панель:
+  - `admin.html` — отдельный entry point (`<meta name="robots" content="noindex">`).
+  - `features/admin/admin-app.js` — auth check (`getSession()` + RPC `is_admin()`), hash-роутер (`#seasons`, `#season/:id`, `#fursonas`, `#publish/:id`), delegated handlers.
+  - `features/admin/admin-page.js` — чистые функции рендеринга.
+  - `services/admin-repository.js` — обёртки над `admin_*` RPC (не прямой insert).
 - Схема PostgreSQL: `profiles`, `seasons`, `categories`, `fursonas`, `social_links`, `gallery_items`, `nominees`, `votes`, `admin_audit_log`.
 - RLS-политики для всех таблиц с пользовательскими данными.
-- RPC `cast_vote`, `admin_vote_results`, `publish_season_results`.
+- RPC `cast_vote`, `admin_vote_results`, `publish_season_results`, 12 `admin_*` RPC (CRUD сезонов, категорий, номинантов, фурсон; read-функции для админки).
 - View `public_vote_results` с `security_barrier`, `season_ceremony`.
 - Триггеры `protect_profile_role`, `prevent_delete_with_votes`, `handle_new_user`, `set_updated_at`.
 - Bucket `furwards-media` (публичное чтение, запись только staff).
-- pgTAP-тесты: 6 файлов, 42 теста.
+- pgTAP-тесты: 7 файлов, 58 тестов.
 - GitHub Actions workflow `db-tests.yml`.
 
 ### В работе
 
 - Публичная страница результатов (`public_vote_results` после `publish_season_results`). **Следующий приоритет.**
-- Административная панель: сезоны, категории, номинанты, fursonas, публикация.
 - Загрузка медиа через UI.
+- Страница профиля fursona.
 - Discord OAuth вместо email/password (для продакшена).
 - Telegram OIDC через Edge Function.
 - CAPTCHA и rate limiting перед `cast_vote`.
 
 ### Fallback-режим
 
-Если `config.js` пустой (нет `supabaseUrl` / `supabaseAnonKey`), frontend читает JSON из `data/` — для вёрстки без backend. Голоса в этом режиме **не работают**: `castVote` бросит ошибку «Supabase ещё не настроен». Инструкции по редактированию JSON — в [DEMO.md](./DEMO.md) и [CONTENT_GUIDE.md](./CONTENT_GUIDE.md).
+Если `config.js` пустой (нет `supabaseUrl` / `supabaseAnonKey`), frontend читает JSON из `data/` — для вёрстки без backend. Голоса в этом режиме **не работают**: `castVote` бросит ошибку «Supabase ещё не настроен». Инструкции по редактированию JSON — в [CONTENT_GUIDE.md](./CONTENT_GUIDE.md).
 
 ---
 
@@ -59,11 +64,12 @@
 1. **Data-driven.** Номинации, сезоны, профили создаются в БД, а не прописываются в HTML. JSON в `data/` — только fallback.
 2. **Single source of truth.** PostgreSQL — источник правды о голосах и результатах. Клиент не хранит их в `localStorage`; `myVotes` приходит из `getMyVotes()` (RLS: аноним видит `{}`, залогиненный — только свои голоса).
 3. **Разделение сущностей.** `fursonas` — постоянный профиль участника. `nominees` — участие профиля в конкретной номинации конкретного сезона. Один `fursona` может участвовать в нескольких категориях и сезонах.
-4. **Feature-oriented frontend.** Страницы, сервисы, фичи и общие компоненты разделены. Направление зависимостей — одно, сверху вниз.
-5. **Security by default.** Права проверяются в PostgreSQL через RLS и RPC. Клиентский код не считается доверенным. UI может прятать кнопки, но защита — только на сервере.
+4. **Feature-oriented frontend.** Страницы, сервисы, фичи и общие компоненты разделены. Направление зависимостей — одно, сверху вниз. Админка — отдельный entry point (`admin.html`, `features/admin/`).
+5. **Security by default.** Права проверяются в PostgreSQL через RLS и RPC. Клиентский код не считается доверенным. UI может прятать кнопки, но защита — только на сервере. Клиентская проверка `is_admin()` в `admin-app.js` — только для UX.
 6. **Static hosting.** GitHub Pages раздаёт только статику. `sb_secret_...` (бывший `service_role`), OAuth secrets и database password в репозиторий не попадают. `sb_publishable_...` в `config.js` коммитить **можно** — он уходит в браузер, защита — в RLS.
 7. **Иммутабельность голоса.** После успешной записи голос нельзя изменить или отозвать. Это правило зафиксировано в схеме и RPC, а не в UI.
 8. **Воспроизводимость.** Схема БД применяется из миграций с нуля через `supabase db reset`. Тесты прогоняются на чистой БД в CI.
+9. **Audit trail.** Все административные действия (`admin_*` RPC, `publish_season_results`) пишут запись в `admin_audit_log`.
 
 ---
 
@@ -73,6 +79,10 @@
 
 ┌─────────────────────────────────────────────────────────┐
 │                 Browser (frontend)                      │
+│                                                         │
+│   entry points:                                         │
+│     index.html → app.js (public)                        │
+│     admin.html → features/admin/admin-app.js (admin)    │
 │                                                         │
 │   app.js                                                │
 │     └── pages/*│
@@ -110,14 +120,19 @@
 
 ### Frontend
 
-- `assets/js/app.js` — composition root: загрузка конфигурации и сезона, инициализация auth-виджета, `getMyVotes()` перед рендером, монтирование страницы.
+- `assets/js/app.js` — composition root публичного сайта: загрузка конфигурации и сезона, инициализация auth-виджета, `getMyVotes()` перед рендером, монтирование страницы.
 - `assets/js/core/` — инфраструктура: `data.js` (JSON fallback), `navigation.js` (меню, hashchange).
 - `assets/js/services/` — доступ к backend. **Единственное место, где живут `supabase.from(...)` и `supabase.rpc(...)`.**
   - `supabase.js` — клиент, `isSupabaseConfigured`.
   - `season-repository.js` — `getActiveSeason()`, `getSeasonByYear()`; JSON fallback при пустом `config.js`.
   - `vote-service.js` — `castVote()`, `getMyVotes()`, `signOut()`, `signInWithProvider()`.
-  - `admin-repository.js` — create-операции для будущей админки (пока не используется).
-- `assets/js/features/` — пользовательские сценарии: `nomination-list.js`, `voting.js`, `auth/auth-widget.js`.
+  - `admin-repository.js` — обёртки над `admin_*` RPC: `adminListSeasons`, `adminGetSeason`, `adminListFursonas`, `adminCreateSeason`, `adminUpdateSeason`, `adminCreateCategory`, `adminUpdateCategory`, `adminAddNominee`, `adminSetNomineeApproved`, `adminDeleteNominee`, `adminCreateFursona`, `adminUpdateFursona`, `adminVoteResults`, `adminPublishSeason`.
+- `assets/js/features/` — пользовательские сценарии:
+  - `nomination-list.js` — карточки номинантов, открытие категории.
+  - `voting.js` — `castVote`, `mapVoteError`, диалог.
+  - `auth/auth-widget.js` — email/password sign in / out.
+  - `admin/admin-app.js` — auth check + hash-роутер, delegated handlers.
+  - `admin/admin-page.js` — чистые функции рендеринга.
 - `assets/js/pages/` — route-level композиция: `pages.js` — HTML главной.
 - `assets/js/shared/` — зарезервировано под переиспользуемые UI-компоненты; пока не используется.
 
@@ -125,7 +140,7 @@
 
 - **PostgreSQL** — хранит структурированные данные, связи, ограничения.
 - **RLS** — построчная защита данных на уровне БД.
-- **RPC-функции** — атомарные операции: голосование, публикация результатов, административные действия.
+- **RPC-функции** — атомарные операции: голосование, публикация результатов, административные действия (`admin_*`).
 - **Триггеры** — инварианты: запрет смены роли, запрет удаления сущностей с голосами, автосоздание профиля при регистрации.
 - **View** — публичные агрегаты с `security_barrier` (`public_vote_results`) и церемония сезона одним JSONB (`season_ceremony`).
 - **Auth (GoTrue)** — идентификация пользователя и staff.
@@ -151,11 +166,13 @@ app.js  ──►  pages/*──►  features/*  ──►  services/*──► 
 
 - `core/*` не импортирует ничего из `features/`, `pages/`, `services/`.
 - `services/*` импортирует `core/*` (например, `data.js` в `season-repository.js`) и `services/supabase.js`.
-- `features/*` импортирует `services/*` (например, `vote-service.js` в `voting.js`, `supabase.js` в `auth-widget.js`).
+- `features/*` импортирует `services/*` (например, `vote-service.js` в `voting.js`, `supabase.js` в `auth-widget.js`, `admin-repository.js` в `features/admin/admin-app.js`).
 - `pages/*` — чистые функции рендеринга HTML, без runtime-импортов.
 - `app.js` импортирует `core/*`, `pages/*`, `services/*`, `features/*` (часть — динамически через `await import(...)`).
 
 Если `core/data.js` импортирует `vote-service.js` — что-то пошло не так.
+
+**Исключение для админки:** `features/admin/admin-app.js` импортирует `supabase.js` напрямую (для `getSession()` и `is_admin()`). Это auth-гейтинг UI, не бизнес-логика; защита всё равно на сервере.
 
 ---
 
@@ -257,13 +274,21 @@ seasons 1 ─── N categories 1 ─── N nominees N ─── 1 fursonas
 
 ### Назначение администратора
 
-Первый администратор назначается вручную через Supabase SQL Editor:
+Первый администратор назначается вручную через Supabase SQL Editor. Прямой `UPDATE` не пройдёт: триггер `protect_profile_role` проверяет `is_admin()`, а в SQL Editor `auth.uid() = null` → `is_admin() = false` → `raise exception`.
+
+Используй обход триггера:
 
 ```sql
-update public.profiles
-set role = 'admin'
-where id = 'UUID_ПОЛЬЗОВАТЕЛЯ';
+begin;
+  set local session_replication_role = replica;
+  update public.profiles
+  set role = 'admin'
+  where id = (select id from auth.users where email = 'твой@email');
+  set local session_replication_role = origin;
+commit;
 ```
+
+`session_replication_role = replica` отключает пользовательские триггеры в текущей транзакции (тот же приём в `02_rls_profiles.test.sql` и `07_admin_rpc.test.sql`).
 
 Публичной регистрации администраторов нет. Триггер `protect_profile_role` запрещает пользователю повысить себе роль даже через прямой `UPDATE` своего профиля.
 
@@ -293,15 +318,16 @@ draft ──► nominations ──► voting ──► completed ──► archi
 
 ## 10. Добавление новой номинации
 
-1. Создать категорию в `categories` для нужного `season_id`.
-2. Создать или найти профиль в `fursonas`.
-3. Добавить социальные ссылки в `social_links` и работы в `gallery_items`.
-4. Создать запись `nominees`, связав сезон, категорию и профиль.
-5. Установить `is_approved = true`, когда номинант готов к публикации.
+Через админ-панель (`admin.html`):
 
-Новый год — новая запись в `seasons`. Категории и номинанты создаются для нового сезона; существующие `fursonas` переиспользуются.
+1. Создать категорию в сезоне (`admin_create_category`).
+2. Создать или найти профиль фурсоны (`admin_create_fursona` / `admin_list_fursonas`).
+3. Добавить номинанта в категорию (`admin_add_nominee`) — создаётся с `is_approved = false`.
+4. Одобрить номинанта (`admin_set_nominee_approved`), когда он готов к публикации.
 
-После появления админ-панели эти шаги будут выполняться через UI. Пока — через Supabase Studio или SQL.
+Новый год — новая запись в `seasons` (`admin_create_season`). Категории и номинанты создаются для нового сезона; существующие `fursonas` переиспользуются.
+
+Все действия пишутся в `admin_audit_log`. Через SQL Editor — только если админка недоступна (например, для первого админа).
 
 ---
 
@@ -318,14 +344,22 @@ furwards/
 ├── assets/
 │   ├── css/
 │   │   ├── main.css               # дизайн-система, переменные
-│   │   └── awards.css             # публичные страницы
+│   │   ├── awards.css             # публичные страницы
+│   │   └── admin.css              # стили админ-панели
 │   ├── images/
 │   └── js/
-│       ├── app.js                 # composition root
+│       ├── app.js                 # composition root публичного сайта
 │       ├── core/                  # data.js, navigation.js
 │       ├── pages/                 # pages.js — HTML главной
-│       ├── features/              # nomination-list.js, voting.js, auth/auth-widget.js
-│       └── services/              # supabase.js, season-repository.js, vote-service.js, admin-repository.js
+│       ├── features/              # пользовательские сценарии
+│       │   ├── auth/auth-widget.js
+│       │   ├── admin/             # админ-панель
+│       │   │   ├── admin-app.js
+│       │   │   └── admin-page.js
+│       │   ├── nomination-list.js
+│       │   └── voting.js
+│       └── services/              # supabase.js, season-repository.js,
+│                                  # vote-service.js, admin-repository.js
 │
 ├── data/                          # JSON fallback (при пустом config.js)
 │   ├── site.json
@@ -351,6 +385,7 @@ furwards/
 ├── compose.yaml                   # локальный frontend
 ├── Makefile                       # make up / down / frontend / backend / db-reset
 ├── config.js                      # публичная конфигурация frontend
+├── admin.html                     # админ-панель (отдельный entry point, noindex)
 ├── index.html
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
@@ -374,7 +409,8 @@ supabase/
 │   ├── 20261125000005_updated_at_triggers.sql
 │   ├── 20261125000006_handle_new_user.sql
 │   ├── 20261125000007_admin_audit_log.sql
-│   └── 20261226000000_venue_and_banner.sql
+│   ├── 20261226000000_venue_and_banner.sql
+│   └── 20261226000001_admin_rpc.sql
 ├── seed/
 │   └── seed.sql           # опциональные демо-данные
 └── tests/
@@ -384,7 +420,8 @@ supabase/
         ├── 03_cast_vote.test.sql
         ├── 04_results_visibility.test.sql
         ├── 05_deletion_guards.test.sql
-        └── 06_admin_publish.test.sql
+        ├── 06_admin_publish.test.sql
+        └── 07_admin_rpc.test.sql
 ```
 
 Правила:
@@ -396,6 +433,7 @@ supabase/
 - Новые расширения (`pgtap`, `pgcrypto` и т.п.) — в bootstrap-миграции или новой bootstrap-миграции с датой раньше остальных.
 - Новая таблица с пользовательскими данными — **обязательно** с RLS и тестами.
 - Новая RPC — с `revoke ... from anon`, `grant ... to authenticated` и тестами.
+- Новая `admin_*` RPC — `is_admin()` check (42501), запись в `admin_audit_log`, тест в `07_admin_rpc.test.sql`.
 
 ---
 
@@ -431,7 +469,7 @@ supabase test db
 - **pgTAP-тесты** в `supabase/tests/database/`.
 - **Запуск:** `supabase db reset --no-seed && supabase test db`.
 - **CI:** `.github/workflows/db-tests.yml` — на каждый push/PR с изменениями в `supabase/**`.
-- **Что покрыто:** схема, RLS, `cast_vote`, видимость результатов, запрет удаления, публикация.
+- **Что покрыто:** схема, RLS, `cast_vote`, видимость результатов, запрет удаления, публикация, `admin_*` RPC (права, audit log, валидации).
 
 Новый тест — новый файл `NN_name.test.sql` с `begin; select plan(N); ... select * from finish(); rollback;`. Для `throws_ok` используй 4-аргументную форму `throws_ok(sql, errcode, errmsg, desc)` — 3-аргументная в pgTAP 3.36 проверяет точный текст сообщения как `errmsg`, а не как `description`.
 
@@ -444,6 +482,7 @@ supabase test db
 - ES Modules и `import`/`export`. Никаких сборщиков без явной необходимости.
 - Бизнес-логика — **только** в SQL (миграции + RPC + RLS). Frontend не содержит правил голосования.
 - Доступ к Supabase — **только** в `assets/js/services/`. Не вызывай `supabase.from(...)` из `features/` или `pages/`.
+- Админ-панель — **отдельный entry point** (`admin.html`, `assets/js/features/admin/`). Не смешивай с публичным `app.js`. Все записи — через `admin_*` RPC из `services/admin-repository.js`; прямой `supabase.from(...).insert()` из админки запрещён (нет audit trail и валидаций). Исключение для правила «Supabase — только в `services/`» — auth-проверка в `admin-app.js` (`getSession()` + RPC `is_admin()`).
 - Состояние голосов — в БД, не в `localStorage`. `myVotes` приходит из `getMyVotes()` и передаётся в `initNominationList` / `initVoting`. Запись — только `castVote()` (RPC).
 - UI может прятать кнопки для `voter`, но защита — только в RLS и RPC.
 - Пользовательские данные экранируются перед вставкой в HTML (`escapeHtml`). `innerHTML` с непроверенными данными — блокер.
@@ -457,7 +496,7 @@ supabase test db
 - Новая RPC → `revoke ... from anon`, `grant ... to authenticated` → тесты.
 - Не переписывай уже применённые миграции — пиши новую.
 - Не используй `sb_secret_...` / `service_role` key в frontend.
-- `admin_audit_log` — для административных действий. Каждая `admin_*` RPC должна писать туда запись.
+- `admin_audit_log` — для административных действий. Каждая `admin_*` RPC и `publish_season_results` должна писать туда запись.
 
 ### Тесты
 
@@ -476,15 +515,17 @@ supabase test db
 | Авторизация (email/password) | `features/auth/auth-widget.js`, `services/supabase.js` | Supabase Auth (email provider) | ✅ готово |
 | Голосование | `features/voting.js`, `services/vote-service.js` | `cast_vote()`, `votes` RLS | ✅ готово |
 | Чтение сезона | `services/season-repository.js` | RLS на `seasons`/`categories`/`nominees` | ✅ готово |
+| Админ-панель: сезоны | `features/admin/admin-app.js`, `admin-page.js` | `admin_create_season`, `admin_update_season`, `admin_list_seasons`, `admin_get_season` | ✅ готово |
+| Админ-панель: категории | `features/admin/admin-page.js` | `admin_create_category`, `admin_update_category` | ✅ готово |
+| Админ-панель: номинанты | `features/admin/admin-page.js` | `admin_add_nominee`, `admin_set_nominee_approved`, `admin_delete_nominee` | ✅ готово |
+| Админ-панель: фурсоны | `features/admin/admin-page.js` | `admin_create_fursona`, `admin_update_fursona`, `admin_list_fursonas` | ✅ готово |
+| Публикация результатов | `features/admin/admin-app.js` (`#publish/:id`) | `publish_season_results()` | ✅ готово |
+| Live-статистика | `features/admin/admin-page.js` (`renderPublish`) | `admin_vote_results()` | ✅ готово |
 | Публичные результаты | `pages/results.js`, `services/results-repository.js` | `public_vote_results` (уже есть) | **следующий приоритет** |
 | Авторизация (Discord) | `features/auth/` — `signInWithOAuth({ provider: "discord" })` | Supabase Auth + Discord provider | в планах |
 | Авторизация (Telegram) | `features/auth/` | Edge Function `functions/telegram-oidc/` | в планах |
 | Профиль fursona | `pages/profile.js` → `features/profile/` | схема уже есть | в планах |
-| Админ-панель: сезоны | `features/admin/seasons/` | `admin_create_season`, `admin_update_season` RPC + `admin_audit_log` | в планах |
-| Админ-панель: номинанты | `features/admin/nominees/` | `admin_add_nominee`, `admin_approve_nominee` RPC | в планах |
 | Загрузка медиа | `features/admin/media/`, `services/media-repository.js` | Storage bucket `furwards-media` (уже есть) | в планах |
-| Публикация результатов | `features/admin/results/` | `publish_season_results()` (уже есть) | в планах |
-| Live-статистика | `features/admin/results/results-live.js` | `admin_vote_results()` (уже есть) | в планах |
 | CAPTCHA | `features/voting/voting.js` — вызов Edge Function перед `cast_vote` | Edge Function `functions/verify-captcha/` | в планах |
 | Rate limiting | — | Edge Function или Cloudflare Worker | в планах |
-| Экспорт CSV | `features/admin/results/results-export.js` | Edge Function `functions/export-results/` | в планах |
+| Экспорт CSV | `features/admin/admin-page.js` | Edge Function `functions/export-results/` | в планах |

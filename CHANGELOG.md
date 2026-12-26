@@ -22,6 +22,29 @@
 - Миграция `20261226000000_venue_and_banner.sql`: `categories.banner_url`; venue-поля на `seasons` (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`); enum `venue_kind`; view `season_ceremony`.
 - Документация синхронизирована с интегрированным frontend: `README.md`, `SECURITY.md`, `ARCHITECTURE.md`, `DEMO.md`, `CONTENT_GUIDE.md`, `DATABASE.md`.
 - `admin_* RPC`, миграция `20261226000001_admin_rpc.sql`
+- Миграция `20261226000001_admin_rpc.sql`: `admin_*` RPC —
+  `admin_list_seasons`, `admin_get_season`, `admin_list_fursonas`,
+  `admin_create_season`, `admin_update_season`,
+  `admin_create_category`, `admin_update_category`,
+  `admin_add_nominee`, `admin_set_nominee_approved`, `admin_delete_nominee`,
+  `admin_create_fursona`, `admin_update_fursona`.
+- `publish_season_results` переопределена: пишет запись в `admin_audit_log`
+  (ранее RPC была admin-only, но audit не вела).
+- Админ-панель (`admin.html`, `assets/css/admin.css`,
+  `assets/js/admin/admin-app.js`, `assets/js/admin/admin-page.js`):
+  - список всех сезонов, включая `draft` / `archived`;
+  - форма редактирования сезона (статус, окно голосования, venue/ceremony);
+  - CRUD категорий, добавление и одобрение номинантов;
+  - CRUD фурсон;
+  - публикация результатов и live-статистика.
+- `assets/js/services/admin-repository.js` переписан: все операции идут
+  через `supabase.rpc("admin_*")` вместо прямых `insert`/`update`.
+- `admin-app.js`: `ensureAdmin()` проверяет сессию через `getSession()`
+  и роль через RPC `is_admin()`. Роутер `#seasons`, `#season/:id`,
+  `#fursonas`, `#publish/:id`.
+- `admin-page.js`: чистые функции рендеринга (`renderLogin`,
+  `renderNoAccess`, `renderSeasonsList`, `renderSeasonDetail`,
+  `renderFursonasList`, `renderPublish`).
 
 ### Changed
 
@@ -36,6 +59,21 @@
 - `DEMO.md` — переписан как «Fallback-режим» (JSON без голосования), а не «текущий режим frontend».
 - `CONTENT_GUIDE.md` — Supabase основной способ ведения контента, JSON — fallback.
 - `DATABASE.md` — список миграций и объектов приведён к реальному дереву; добавлены venue-поля, `banner_url`, `season_ceremony`.
+- `season-repository.js`: `getActiveSeason()` и `getSeasonByYear()`
+  используют `.maybeSingle()` вместо `.single()`. Раньше пустая таблица
+  `seasons` (например, после `supabase db reset --no-seed`) давала
+  `PGRST116`; теперь — читаемое сообщение «Нет активного сезона».
+- `app.js`: `catch`-блок показывает контекстное сообщение
+  («Нет активного сезона» / «Supabase не настроен») вместо устаревшего
+  «Проверьте JSON-файлы в папке data».
+- Админ-панель: `admin_update_season` требует `voting_ends_at` при
+  статусе `voting` (иначе `22023`). `admin_add_nominee` создаёт
+  номинанта с `is_approved = false` — нужно явно одобрить через
+  `admin_set_nominee_approved`.
+- `DATABASE.md`: раздел про назначение администратора — добавлен
+  рабочий рецепт с `session_replication_role = replica`, потому что
+  триггер `protect_profile_role` блокирует `update profiles set role='admin'`
+  из SQL Editor (там `auth.uid() = null`).
 
 ### Removed
 
@@ -47,6 +85,11 @@
 - Анонимный клик «Голосовать» больше не показывает «Не удалось отправить голос. Попробуйте ещё раз.» — `mapVoteError` распознаёт `permission denied` и `Could not find the function`, которые возвращает PostgREST из-за `revoke from anon` на `cast_vote`. Показывается «Войдите, чтобы проголосовать.».
 - После logout карточки больше не показывают «Голос учтён» — `auth-widget.js` на `SIGNED_OUT` перезагружает страницу, `getMyVotes()` для анонима возвращает `{}`.
 - Убрана клиентская `getUser()`-проверка в `vote-service.js`: `getUser()` без сессии возвращает `AuthSessionMissingError` с текстом, который не маппился в `mapVoteError`. Теперь RPC-путь даёт `permission denied` → корректный маппинг.
+- `PGRST116` при пустой таблице `seasons` — см. `.maybeSingle()` выше.
+- Админка: при отсутствии роли `admin` теперь (после доработки
+  `renderNoAccess(email)`) видно, **какой** email залогинен и какой SQL
+  выполнить для повышения роли. Раньше экран «Нет доступа» не подсказывал
+  причину.
 
 ## [0.3.0] - 2026-12-25
 

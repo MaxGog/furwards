@@ -7,7 +7,7 @@
 
 > Платформа для ежегодной премии сообщества: номинации, участники, серверное голосование с правилом «один неизменяемый голос», административная панель и публичные результаты.
 
-CLAY AWARDS — это Furwards. Проект вырос из одностраничного демо в полноценную платформу: схема PostgreSQL, RLS-политики, серверные RPC, файловое хранилище, набор pgTAP-тестов и CI. Frontend подключён к Supabase: сезон, категории и номинанты читаются из БД, авторизация через Supabase Auth, голос уходит через RPC `cast_vote`. JSON в `data/` остаётся как fallback, если `config.js` пустой.
+CLAY AWARDS — это Furwards. Проект вырос из одностраничного демо в полноценную платформу: схема PostgreSQL, RLS-политики, серверные RPC, файловое хранилище, набор pgTAP-тестов и CI. Frontend подключён к Supabase: сезон, категории и номинанты читаются из БД, авторизация через Supabase Auth, голос уходит через RPC `cast_vote`. JSON в `data/` остаётся как fallback, если `config.js` пустой. Админ-панель (`admin.html`) умеет управлять сезонами, категориями, номинантами, фурсонами и публиковать результаты.
 
 ---
 
@@ -62,25 +62,26 @@ CLAY AWARDS — это Furwards. Проект вырос из одностран
 - [x] RLS-политики для всех таблиц с пользовательскими данными.
 - [x] RPC `cast_vote` — атомарная проверка сезона/категории/номинанта + запись голоса.
 - [x] RPC `admin_vote_results` — live-статистика только для администратора.
-- [x] RPC `publish_season_results` — публикация результатов одной операцией.
+- [x] RPC `publish_season_results` — публикация результатов одной операцией (пишет в `admin_audit_log`).
 - [x] View `public_vote_results` — публичные агрегаты только после публикации.
 - [x] View `season_ceremony` — церемония сезона одним JSONB-объектом.
 - [x] Триггеры `protect_profile_role`, `prevent_delete_with_votes`, `handle_new_user`, `set_updated_at`.
 - [x] Bucket `furwards-media` с upload/update/delete только для staff.
-- [x] pgTAP-тесты: 6 файлов, 42 теста, покрывают схему, RLS, голосование, публикацию, удаление.
+- [x] pgTAP-тесты: 7 файлов, 58 тестов, покрывают схему, RLS, голосование, публикацию, удаление, `admin_*` RPC.
 - [x] GitHub Actions workflow для прогона тестов на изменениях в `supabase/**`.
 - [x] Таблица `admin_audit_log` для истории административных действий.
+- [x] Админ-панель (`admin.html`): CRUD сезонов, категорий, номинантов, фурсон.
+- [x] RPC `admin_*` (12 функций) с записью в `admin_audit_log` (миграция `20261226000001_admin_rpc.sql`).
+- [x] Публикация результатов и live-статистика через админку (`admin_vote_results`, `publish_season_results`).
 
 ### 🚧 В работе / запланировано
 
 - [ ] Публичная страница результатов (`public_vote_results`, после `publish_season_results`). **Следующий приоритет.**
-- [ ] Административная панель: сезоны, категории, номинанты, fursonas, публикация.
 - [ ] UI загрузки медиа в Supabase Storage.
 - [ ] Страница профиля fursona.
 - [ ] Discord OAuth вместо email/password (для продакшена).
 - [ ] Telegram OIDC через Edge Function.
 - [ ] CAPTCHA (Turnstile / hCaptcha) и rate limiting перед `cast_vote`.
-- [ ] Административные RPC (`admin_create_*`) с записью в `admin_audit_log`.
 
 Полный чек-лист задач — в [CHANGELOG.md](CHANGELOG.md) и в issue-трекере.
 
@@ -110,15 +111,18 @@ CLAY AWARDS — это Furwards. Проект вырос из одностран
 ┌──────────────────────────────────────────────┐
 │             Frontend (браузер)               │
 │   assets/js/pages → features → services      │
+│   entry points: index.html (public)          │
+│                 admin.html (admin, noindex)  │
 └──────────────────────┬───────────────────────┘
-                       │ HTTPS, anon key
+                       │ HTTPS, publishable key
                        ▼
 ┌──────────────────────────────────────────────┐
 │              Supabase (backend)              │
 │  ┌──────────────┐  ┌──────────────────────┐  │
 │  │ PostgREST    │→ │ PostgreSQL + RLS     │  │
 │  │              │  │  • tables            │  │
-│  │              │  │  • RPC (cast_vote)   │  │
+│  │              │  │  • RPC (cast_vote,   │  │
+│  │              │  │    admin_*, publish) │  │
 │  │              │  │  • triggers          │  │
 │  │              │  │  • views             │  │
 │  └──────────────┘  └──────────────────────┘  │
@@ -195,13 +199,41 @@ window.FURWARDS_CONFIG = {
 | Сервис | URL |
 | --- | --- |
 | Сайт | <http://localhost:8080> |
+| Админка | <http://localhost:8080/admin.html> |
 | Supabase API | <http://127.0.0.1:54321> |
 | Supabase Studio | <http://127.0.0.1:54323> |
 | Mailpit (тестовый SMTP) | <http://127.0.0.1:54324> |
 
 > **Важно:** открывай именно `http://localhost:8080` или `http://127.0.0.1:8080` — **не** `file://`. Иначе браузер заблокирует `fetch` и ES Modules. Для Auth redirect URL в `config.toml` прописан `http://127.0.0.1:8080`; `localhost:8080` добавлен в `additional_redirect_urls`.
 
-### 5. Остановить
+### 5. Войти в админку
+
+1. Открой <http://localhost:8080/admin.html>.
+2. Войди существующим email/password. Если пользователя ещё нет — создай его через кнопку «Войти» на публичном сайте (`http://localhost:8080`), потом вернись в админку.
+3. Назначь себя администратором в SQL Editor (`http://127.0.0.1:54323`):
+
+   ```sql
+   begin;
+     set local session_replication_role = replica;
+     update public.profiles
+     set role = 'admin'
+     where id = (select id from auth.users where email = 'твой@email');
+     set local session_replication_role = origin;
+   commit;
+   ```
+
+   `session_replication_role = replica` обходит триггер `protect_profile_role` — он блокирует `update profiles set role = 'admin'` из SQL Editor, потому что там `auth.uid() = null`. Тот же приём используется в pgTAP-тестах (`02_rls_profiles.test.sql`, `07_admin_rpc.test.sql`).
+
+4. Обнови <http://localhost:8080/admin.html> — попадёшь в `#seasons`.
+
+> Если после `update` всё ещё видишь «Нет доступа» — проверь в DevTools → Console, что вошёл именно тот пользователь, чей `id` подставил в SQL:
+>
+> ```js
+> const { supabase } = await import("./assets/js/services/supabase.js");
+> (await supabase.auth.getSession()).data.session?.user
+> ```
+
+### 6. Остановить
 
 ```bash
 make down
@@ -218,7 +250,7 @@ make db-reset    # пересобрать локальную БД по мигр�
 ### ⚠️ Важно
 
 - Не открывай `index.html` через `file://` — браузер заблокирует `fetch` и ES Modules.
-- Файлы `assets/`, `data/`, `index.html`, `config.js` примонтированы в контейнер read-only. Правки появляются без пересборки — достаточно обновить страницу.
+- Файлы `assets/`, `data/`, `index.html`, `admin.html`, `config.js` примонтированы в контейнер read-only. Правки появляются без пересборки — достаточно обновить страницу.
 - В локальной разработке Nginx отдаёт `.js/.css/.html` с `Cache-Control: no-store`, иначе браузер кэширует и правки не видны. Если этого ещё нет — добавь `nginx.conf` (см. `Dockerfile`) или жми **Cmd+Shift+R** после каждой правки.
 
 ---
@@ -235,7 +267,7 @@ supabase db reset --no-seed    # применить все миграции с �
 supabase test db               # прогнать pgTAP
 ```
 
-Ожидаемый результат: `All tests successful`, `Files=6, Tests=42, Result: PASS`.
+Ожидаемый результат: `All tests successful`, `Files=7, Tests=58, Result: PASS`.
 
 ### Прогон одного файла
 
@@ -253,6 +285,7 @@ supabase test db -- supabase/tests/database/03_cast_vote.test.sql
 | `04_results_visibility.test.sql` | Live-статистика только для admin, публичные результаты только после публикации |
 | `05_deletion_guards.test.sql` | Запрет удаления сущностей с голосами |
 | `06_admin_publish.test.sql` | `publish_season_results`: права, идемпотентность, запрет публикации draft |
+| `07_admin_rpc.test.sql` | `admin_*` RPC: anon/voter → `42501`, запись в `admin_audit_log`, дубликат года, валидация `voting_ends_at`, вложенный JSON, новый номинант не одобрен по умолчанию |
 
 ### CI
 
@@ -278,7 +311,7 @@ supabase test db -- supabase/tests/database/03_cast_vote.test.sql
 3. Branch: `main`, folder: `/ (root)`.
 4. Сохрани. Сайт будет доступен через 1–2 минуты.
 
-Проект использует относительные пути (`./assets`, `./data`), поэтому подходит и для project site (`maxgog.github.io/furawards/`).
+Проект использует относительные пути (`./assets`, `./data`), поэтому подходит и для project site (`maxgog.github.io/furawards/`). Админка раздаётся с того же домена: `/admin.html` (с `<meta name="robots" content="noindex">`, не индексируется).
 
 ### Frontend — Cloudflare Pages (альтернатива)
 
@@ -337,7 +370,8 @@ supabase/
 │   ├── 20261125000005_updated_at_triggers.sql
 │   ├── 20261125000006_handle_new_user.sql
 │   ├── 20261125000007_admin_audit_log.sql
-│   └── 20261226000000_venue_and_banner.sql
+│   ├── 20261226000000_venue_and_banner.sql
+│   └── 20261226000001_admin_rpc.sql
 ├── seed/
 │   └── seed.sql           # опциональные демо-данные
 └── tests/
@@ -350,12 +384,21 @@ supabase/
 | --- | --- |
 | `cast_vote(uuid, uuid, uuid)` | Единственный путь записи голоса |
 | `admin_vote_results(uuid)` | Live-статистика для администратора |
-| `publish_season_results(uuid)` | Публикация результатов сезона |
+| `publish_season_results(uuid)` | Публикация результатов сезона (пишет в `admin_audit_log`) |
 | `public_vote_results` (view) | Публичные агрегаты после публикации |
 | `season_ceremony` (view) | Церемония сезона одним JSONB-объектом (venue + время) |
-| `admin_audit_log` | История административных действий |
+| `admin_list_seasons()` | Все сезоны (включая `draft`/`archived`) с числом категорий и номинантов |
+| `admin_get_season(uuid)` | Сезон + категории + номинанты + фурсоны одним JSONB |
+| `admin_list_fursonas(text)` | Список фурсон (автокомплит), опциональный поиск |
+| `admin_create_season` / `admin_update_season` | CRUD сезона; обновление требует `voting_ends_at` при `status = 'voting'` |
+| `admin_create_category` / `admin_update_category` | CRUD категории (включая `is_active`, `banner_url`) |
+| `admin_add_nominee` / `admin_set_nominee_approved` / `admin_delete_nominee` | Управление номинантами; новый создаётся с `is_approved = false` |
+| `admin_create_fursona` / `admin_update_fursona` | CRUD фурсоны |
+| `admin_audit_log` | История административных действий (все `admin_*` и `publish_season_results` пишут сюда) |
 | `protect_profile_role` | Триггер: пользователь не может повысить себе роль |
 | `prevent_delete_with_votes` | Триггер: запрет удаления сущностей с голосами |
+
+> **Все 12 `admin_*` RPC** проверяют `is_admin()`, отзываются у `public`/`anon` (`revoke all`), выдаются `authenticated`. Каждая пишет запись в `admin_audit_log`.
 
 ### Миграции
 
@@ -457,15 +500,19 @@ furwards/
 ├── assets/
 │   ├── css/
 │   │   ├── main.css               # дизайн-система, переменные
-│   │   └── awards.css             # публичные страницы
+│   │   ├── awards.css             # публичные страницы
+│   │   └── admin.css              # стили админ-панели
 │   ├── images/                    # локальные изображения
 │   └── js/
-│       ├── app.js                 # composition root
+│       ├── app.js                 # composition root публичного сайта
 │       ├── core/                  # инфраструктура (data, navigation)
 │       ├── pages/                 # route-level композиция
 │       ├── features/              # пользовательские сценарии
 │       │   ├── auth/
 │       │   │   └── auth-widget.js # email/password, sign in/out
+│       │   ├── admin/             # админ-панель (отдельный entry point)
+│       │   │   ├── admin-app.js   # auth check + hash-роутер
+│       │   │   └── admin-page.js  # чистые функции рендеринга
 │       │   ├── nomination-list.js
 │       │   └── voting.js          # castVote + mapVoteError
 │       └── services/              # доступ к Supabase
@@ -498,6 +545,7 @@ furwards/
 ├── compose.yaml                   # локальный frontend
 ├── Makefile                       # make up / down / frontend / backend / db-reset
 ├── config.js                      # публичная конфигурация frontend
+├── admin.html                     # админ-панель (отдельный entry point, noindex)
 ├── index.html
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
@@ -540,6 +588,7 @@ furwards/
 - ES Modules и `import`/`export`. Никаких сборщиков без явной необходимости.
 - Бизнес-логика — **только** в SQL (миграции + RPC + RLS). Frontend не содержит правил голосования.
 - Доступ к Supabase — **только** в `assets/js/services/`. Не вызывай `supabase.from(...)` из `features/` или `pages/`.
+- Админ-панель — **отдельный entry point** (`admin.html`, `assets/js/features/admin/`). Не смешивай с публичным `app.js`. Все записи — через `admin_*` RPC из `services/admin-repository.js`; прямой `supabase.from(...).insert()` из админки запрещён (нет audit trail и валидаций). Исключение для правила «Supabase — только в `services/`» — auth-проверка в `admin-app.js` (`getSession()` + RPC `is_admin()`): она нужна для гейтинга UI, защита всё равно на сервере.
 - Состояние голосов — в БД, не в `localStorage`. `myVotes` приходит из `getMyVotes()` и передаётся в `initNominationList` / `initVoting`. Запись — только `castVote()` (RPC).
 - Изменения схемы — **только** новой миграцией. Не переписывай уже применённые файлы.
 - Используй стабильные ID и slug; не связывай данные по отображаемым названиям.
@@ -568,7 +617,8 @@ furwards/
 - `secret` / `service_role` key (`sb_secret_...`), database password и OAuth secrets **никогда** не попадают в Git.
 - Все таблицы с пользовательскими данными имеют проверенные RLS-политики.
 - Запись голосов выполняется через серверный RPC `cast_vote`. Аноним вызвать его не может (`revoke all from anon`).
-- Административные роли назначаются только доверенным администратором.
+- Административные операции — через `admin_*` RPC с проверкой `is_admin()`. Клиентская проверка роли в `admin-app.js` — только для UX.
+- Административные роли назначаются только доверенным администратором (через SQL Editor с `session_replication_role = replica` — обход `protect_profile_role`).
 - Не доверяй проверкам, которые существуют только в JavaScript. Настоящая защита — в RLS и RPC.
 - Перед публичным запуском проверь RLS, RPC, Storage policies, OAuth redirect URLs и защиту от автоматизированных запросов.
 

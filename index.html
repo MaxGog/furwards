@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="ru">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,21 +13,24 @@
   <script src="./config.js"></script>
   <script type="module" src="./assets/js/app.js"></script>
 </head>
+
 <body>
   <header class="site-header">
     <a class="brand" href="#home" aria-label="CLAY AWARDS — главная">
       <img class="brand-logo" src="./assets/images/2026/clay-awards-logo.webp" alt="">
       <span>CLAY AWARDS<span class="brand-dot">.</span></span>
     </a>
-    <button class="menu-toggle" id="menu-toggle" aria-label="Открыть меню" aria-expanded="false">☰</button>
     <nav class="main-nav" id="main-nav">
       <a href="#home" data-nav="home">Главная</a>
       <a href="#nominations" data-nav="nominations">Номинации</a>
       <a href="#results" data-nav="results">Результаты</a>
       <a href="#about" data-nav="about">О премии</a>
     </nav>
-    <div class="auth-slot" id="auth-slot"></div>
-    <a class="header-cta" href="#nominations">Выбрать номинацию <span>↗</span></a>
+    <div class="header-actions">
+      <div class="auth-slot" id="auth-slot"></div>
+      <a class="header-cta" href="#nominations">Выбрать номинацию <span>↗</span></a>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Открыть меню" aria-expanded="false">☰</button>
+    </div>
   </header>
 
   <main id="app">
@@ -41,5 +45,24 @@
     <p>Создано сообществом. Для сообщества.</p>
     <span class="footer-year">© <span id="current-year"></span> CLAY AWARDS</span>
   </footer>
+
+  <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-dialog-title">
+    <form class="auth-form" method="dialog">
+      <h2 id="auth-dialog-title">Вход</h2>
+      <label>Email
+        <input type="email" name="email" required autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label>Пароль
+        <input type="password" name="password" required autocomplete="current-password" minlength="6"
+          placeholder="••••••••">
+      </label>
+      <p class="auth-error" role="alert"></p>
+      <div class="auth-actions">
+        <button type="button" class="auth-btn auth-btn--ghost" data-auth-cancel>Отмена</button>
+        <button type="submit" class="auth-btn auth-btn--primary">Войти</button>
+      </div>
+    </form>
+  </dialog>
 </body>
+
 </html>

@@ -40,7 +40,6 @@
 }
 
 .admin-sidebar .admin-logout {
-    margin-top: auto;
     background: none;
     border: 1px solid var(--line);
     color: var(--muted);
@@ -461,6 +460,57 @@
 .admin-muted {
     color: var(--muted);
     font-size: 12px;
+}
+
+.admin-sidebar-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.admin-sidebar-footer .admin-logout {
+    margin-top: 0;
+    text-align: left;
+}
+
+.admin-sidebar-footer .admin-logout:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.admin-email {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: .75;
+    margin-bottom: 2px;
+}
+
+.admin-sidebar-link {
+    display: block;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    text-align: center;
+    text-decoration: none;
+}
+
+.admin-sidebar-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.admin-message .admin-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 8px;
 }
 
 @media (max-width: 760px) {

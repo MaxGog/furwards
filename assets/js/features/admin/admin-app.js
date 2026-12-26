@@ -9,7 +9,8 @@ import {
 } from "../../services/admin-repository.js";
 import {
     renderLogin, renderNoAccess, renderNotFound,
-    renderSeasonsList, renderSeasonDetail, renderFursonasList, renderPublish
+    renderSeasonsList, renderSeasonDetail, renderFursonasList, renderPublish,
+    setAdminEmail
 } from "./admin-page.js";
 
 const app = document.querySelector("#admin-app");
@@ -57,6 +58,7 @@ async function ensureAdmin() {
         app.innerHTML = renderNoAccess();
         return false;
     }
+    setAdminEmail(session.user.email);
     return true;
 }
 

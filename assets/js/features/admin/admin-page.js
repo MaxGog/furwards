@@ -2,6 +2,11 @@ const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
 
+let currentAdminEmail = "";
+export function setAdminEmail(email) {
+  currentAdminEmail = String(email ?? "");
+}
+
 const STATUS_LABELS = {
     draft: "черновик",
     nominations: "номинации",
@@ -25,11 +30,14 @@ export function renderLogin() {
 }
 
 export function renderNoAccess() {
-    return `
+  return `
     <section class="admin-message">
       <h1>Нет доступа</h1>
       <p>Эта страница доступна только администраторам.</p>
-      <button class="admin-btn admin-btn--ghost" data-action="logout">Выйти</button>
+      <div class="admin-actions">
+        <a class="admin-btn admin-btn--ghost" href="./index.html">← На сайт</a>
+        <button class="admin-btn admin-btn--ghost" data-action="logout">Выйти</button>
+      </div>
     </section>`;
 }
 
@@ -43,16 +51,21 @@ export function renderNotFound() {
 }
 
 function renderShell({ active, content }) {
-    const tabs = [
-        { id: "seasons", label: "Сезоны", hash: "#seasons" },
-        { id: "fursonas", label: "Фурсоны", hash: "#fursonas" }
-    ];
-    return `
+  const tabs = [
+    { id: "seasons", label: "Сезоны", hash: "#seasons" },
+    { id: "fursonas", label: "Фурсоны", hash: "#fursonas" }
+  ];
+  const email = currentAdminEmail;
+  return `
     <div class="admin-shell">
       <nav class="admin-sidebar">
         <div class="admin-brand">FURWARDS · ADMIN</div>
         ${tabs.map(t => `<a href="${t.hash}" class="${t.id === active ? "active" : ""}">${t.label}</a>`).join("")}
-        <button class="admin-logout" data-action="logout">Выйти</button>
+        <div class="admin-sidebar-footer">
+          ${email ? `<div class="admin-email" title="${escapeHtml(email)}">${escapeHtml(email)}</div>` : ""}
+          <a class="admin-sidebar-link" href="./index.html">← На сайт</a>
+          <button class="admin-logout" data-action="logout">Выйти</button>
+        </div>
       </nav>
       <div class="admin-main">${content}</div>
     </div>`;

@@ -1,25 +1,264 @@
 # Руководство по наполнению Furwards
 
-Документ описывает, как добавлять и редактировать контент: категории, участников, профили, ссылки, галереи. Сейчас контент можно вести двумя способами — через JSON (demo-режим) или через Supabase (после подключения frontend к backend). Ниже — оба, с пометкой, что где применимо.
+Документ описывает, как добавлять и редактировать контент: категории, участников, профили, ссылки, галереи. Основной способ — через **админ-панель** (`admin.html`); SQL — для продвинутых случаев и когда админка недоступна. JSON в `data/` — только fallback, если `config.js` пустой.
 
 Связанные документы: [DATABASE.md](./DATABASE.md), [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md), [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ---
 
-## 1. Два способа вести контент
+## 1. Три способа вести контент
 
 | Способ | Где | Когда использовать |
 |---|---|---|
-| **JSON** | `data/site.json`, `data/years/<год>.json` | Demo-режим. Пока frontend не подключён к Supabase. |
-| **Supabase** | Таблицы `seasons`, `categories`, `fursonas`, `social_links`, `gallery_items`, `nominees` | После подключения frontend к backend. Через SQL Editor или будущую админ-панель. |
+| **Админ-панель** | `http://localhost:8080/admin.html` → `admin_*` RPC | **Основной.** Создание сезонов, категорий, номинантов, фурсон; публикация. Всё с валидацией и audit trail. |
+| **SQL Editor** | Supabase Studio → SQL Editor | Продвинутые случаи: массовый импорт, назначение первого админа, восстановление. |
+| **JSON** | `data/site.json`, `data/years/<год>.json` | Fallback, если `config.js` пустой. Только для вёрстки без backend. **Голоса не работают.** |
 
 **Правило:** один сезон ведётся одним способом. Не смешивай JSON и БД для одного сезона — иначе на странице будет расхождение.
 
-Когда frontend переключат на Supabase, JSON останется только как fallback (если `config.js` пустой или Supabase недоступен). До этого момента основной источник контента — JSON.
+---
+
+## 2. Админ-панель — основной способ
+
+### Вход
+
+1. Открой `http://localhost:8080/admin.html`.
+2. Войди существующим email/password. Если пользователя нет — создай через кнопку «Войти» на публичном сайте, потом вернись.
+3. Назначь себя администратором в SQL Editor (однократно, см. [DATABASE.md §10](./DATABASE.md#10-назначение-администратора)):
+
+```sql
+begin;
+  set local session_replication_role = replica;
+  update public.profiles
+  set role = 'admin'
+  where id = (select id from auth.users where email = 'твой@email');
+  set local session_replication_role = origin;
+commit;
+```
+
+1. Обнови `admin.html` → попадёшь в `#seasons`.
+
+### Создать сезон
+
+1. `#seasons` → форма «Создать сезон» внизу.
+2. Заполни: год, slug, название, описание.
+3. Создаётся в статусе `draft` — публично не виден.
+
+После создания сезон появится в таблице. Клик по названию → `#season/:id`.
+
+### Настроить сезон
+
+На `#season/:id` — форма с полями:
+
+| Поле | Что |
+| --- | --- |
+| Название | Отображается в hero и на странице результатов |
+| Статус | `draft` → `nominations` → `voting` → `completed` → `archived` |
+| Описание | Показывается в hero |
+| Голосование: старт / конец | `datetime-local`. `voting_ends_at` обязателен при `status = 'voting'` (иначе `22023`) |
+| Тип церемонии | `online` / `offline` / `hybrid` |
+| Название площадки | «ConFuzzled», «Twitch stream» |
+| Адрес / город / страна | Только для офлайн/гибрид. Страна — ISO-2 uppercase (`GB`) |
+| URL площадки/стрима | `https://...` |
+| Церемония: старт / конец | Независимо от окна голосования |
+
+Все изменения пишутся в `admin_audit_log` (`season.update`).
+
+### Создать категорию
+
+На `#season/:id`, форма «Создать категорию» внизу:
+
+| Поле | Что |
+| --- | --- |
+| Название | «Лучший стример» |
+| Slug | `best-streamer` — уникальный в пределах сезона |
+| Иконка | Эмодзи (`🎥`) или текстовый идентификатор |
+| Порядок | `sort_order` — порядок отображения на публичном сайте |
+| Описание | Критерий номинации |
+| Баннер URL | `https://...` или `/...` — баннер/обложка категории |
+
+Категории показываются в порядке `sort_order`. Категория с `is_active = false` не видна публично и не принимает голоса.
+
+### Создать фурсону
+
+Вкладка «Фурсоны» → форма «Создать фурсону»:
+
+| Поле | Что |
+| --- | --- |
+| Slug | `my-fursona` — уникальный глобально |
+| Имя | Отображается на карточке |
+| Владелец | Автор персонажа (опционально) |
+| Аватар URL | `https://...` — картинка на карточке |
+| Короткое описание | Показывается на карточке |
+| Баннер URL | `https://...` — обложка профиля (опционально) |
+| Профиль URL | `https://...` — внешний профиль (ссылка «Профиль ↗») |
+
+Один fursona переиспользуется между сезонами и категориями — не создавай дубль каждый год.
+
+### Добавить номинанта
+
+На `#season/:id` → раскрой категорию (клик по `<summary>`) → форма «Добавить»:
+
+1. Выбери фурсону из `<select>` (автокомплит по `admin_list_fursonas`).
+2. Порядок — `sort_order` в категории.
+3. Заметка — опционально, показывается вместо короткого описания, если оно пустое.
+
+**Новый номинант создаётся с `is_approved = false`** — публично не виден и не доступен для голосования. Одобрить:
+
+- В списке номинантов клик «Одобрить» → `is_approved = true`.
+- Или «Снять» → `is_approved = false`.
+- «Удалить» — если по номинанту ещё нет голосов. Если голоса есть — `23503` из `prevent_delete_with_votes`.
+
+### Открыть голосование
+
+На `#season/:id`: `status = voting`, задай `voting_starts_at` (сейчас или раньше) и `voting_ends_at` (через N дней). Сохрани.
+
+- `cast_vote` проверяет: `status = 'voting'`, `now()` внутри окна, категория активна, номинант одобрен.
+- `results_published_at` должен оставаться `null` до публикации.
+
+### Опубликовать результаты
+
+`#publish/:id` (кнопка «Публикация →» на форме сезона):
+
+1. Live-статистика — счётчики по категориям, отсортированные по убыванию (только для админа).
+2. Кнопка «Опубликовать результаты» → `publish_season_results()` → `status = completed`, `results_published_at = now()`.
+3. После этого `public_vote_results` возвращает строки — публика видит результаты на `#results`.
+
+Публикация доступна только из `voting` / `completed`. Повторный вызов идемпотентен.
+
+### Audit log
+
+Все действия пишутся в `admin_audit_log`:
+
+```sql
+select actor_id, action, entity_type, entity_id, payload, created_at
+from public.admin_audit_log
+order by created_at desc
+limit 50;
+```
+
+`action`: `season.create`, `season.update`, `season.publish`, `category.create`, `category.update`, `nominee.create`, `nominee.approve`, `nominee.unapprove`, `nominee.delete`, `fursona.create`, `fursona.update`.
+
+UI для просмотра audit log в админке пока нет — только SQL Editor.
 
 ---
 
-## 2. JSON: текущий demo-режим
+## 3. Модерация перед публикацией
+
+Перед стартом голосования проверь:
+
+- [ ] Все категории активны (`is_active = true`).
+- [ ] Все номинанты одобрены (`is_approved = true`).
+- [ ] `voting_starts_at` и `voting_ends_at` заполнены и корректны.
+- [ ] `status = 'voting'`.
+- [ ] `results_published_at IS NULL`.
+- [ ] `supabase test db` — зелёный (если менялась схема).
+- [ ] CAPTCHA и rate limiting настроены (если это production-запуск).
+
+### Проверка данных номинанта
+
+- **Корректность ссылок.** HTTPS, не 404, не закрытая группа, не приватный аккаунт без доступа.
+- **Качество аватарки.** Достаточное разрешение, читаемое изображение, не заглушка.
+- **Согласие автора.** Изображения и арты используются с разрешения правообладателя.
+- **Отсутствие дублей.** Один fursona не должен дважды попадать в одну категорию (БД это гарантирует через `UNIQUE`, но проверь и на уровне данных).
+- **Соответствие номинации.** Участник действительно относится к категории.
+- **Отсутствие оскорбительного контента.** Имена, описания, изображения.
+
+---
+
+## 4. SQL Editor — продвинутые случаи
+
+Когда админка недоступна (первый админ, миграция данных, массовый импорт) — SQL Editor (`http://127.0.0.1:54323`).
+
+### Создать сезон
+
+```sql
+insert into public.seasons (year, title, slug, description, status)
+values (2027, 'CLAY AWARDS 2027', '2027', 'Премия 2027 года', 'draft')
+returning id;
+```
+
+### Создать категорию
+
+```sql
+insert into public.categories
+  (season_id, title, slug, description, icon, banner_url, sort_order, is_active)
+values
+  ('<SEASON_UUID>', 'Фурри-стример года', 'furry-streamer',
+   'Самый яркий стример сезона', '🎥',
+   'https://<project>.supabase.co/storage/v1/object/public/furwards-media/categories/furry-streamer.webp',
+   40, true)
+returning id;
+```
+
+### Создать фурсону и номинанта
+
+```sql
+insert into public.fursonas (slug, display_name, short_bio, avatar_url)
+values ('fursona-slug', 'Имя', 'Короткое описание',
+        'https://<project>.supabase.co/storage/v1/object/public/furwards-media/avatars/fursona-slug.webp')
+returning id;
+
+insert into public.nominees (season_id, category_id, fursona_id, sort_order, is_approved)
+values ('<SEASON_UUID>', '<CATEGORY_UUID>', '<FURSONA_UUID>', 10, true)
+returning id;
+```
+
+> SQL-путь не пишет в `admin_audit_log`. Если действие важно для истории — используй `admin_*` RPC (через админку или `select public.admin_create_season(...)`).
+
+### Открыть голосование
+
+```sql
+update public.seasons
+set status = 'voting',
+    voting_starts_at = now(),
+    voting_ends_at = now() + interval '7 days',
+    results_published_at = null
+where id = '<SEASON_UUID>';
+```
+
+### Опубликовать результаты
+
+```sql
+select public.publish_season_results('<SEASON_UUID>');
+```
+
+### Посмотреть live-статистику
+
+```sql
+select * from public.admin_vote_results('<SEASON_UUID>');
+```
+
+### Посмотреть публичные результаты
+
+```sql
+select * from public.public_vote_results
+where season_id = '<SEASON_UUID>'
+order by category_id, vote_count desc;
+```
+
+---
+
+## 5. Медиа: Supabase Storage
+
+Файлы хранятся в bucket `furwards-media`:
+
+- публичное чтение;
+- запись, обновление, удаление — только для `admin`;
+- лимит размера — 10 MiB;
+- разрешённые MIME — `image/jpeg`, `image/png`, `image/webp`, `image/gif`.
+
+В таблицах храни **публичный URL** объекта (а не путь) — так проще отображать.
+
+> **UI загрузки в админке пока нет** — URL вводится вручную в форму (поле `avatar_url` / `banner_url`). Загрузить файл можно через Supabase Studio → Storage → bucket `furwards-media` → Upload, потом скопировать публичный URL. Полноценный uploader (`storage.from(...).upload(...)` + превью + прогресс) — в планах.
+
+Если файл нужно сделать приватным — нужен другой bucket и signed URLs (в текущей конфигурации не настроено).
+
+---
+
+## 6. JSON — fallback
+
+Если `config.js` пустой (`supabaseUrl` / `supabaseAnonKey` пусты), frontend читает JSON из `data/`. **Голоса в этом режиме не работают** — `castVote` бросит «Supabase ещё не настроен». Это страховка для вёрстки без backend.
 
 ### Где лежит
 
@@ -27,9 +266,7 @@
 - `data/years.json` — активный сезон (`activeYear`) и список доступных лет.
 - `data/years/2026.json` — параметры сезона и категории с номинантами.
 
-### Как добавить категорию
-
-Открой `data/years/<год>.json`, найди массив `categories`, добавь элемент:
+### Категория
 
 ```json
 {
@@ -40,17 +277,11 @@
 }
 ```
 
-Правила:
+- `id` — уникальный, стабильный, латиницей.
+- `title`, `description` — видны на карточке.
+- Порядок карточек = порядок элементов массива.
 
-- `id` — уникальный, стабильный, латиницей, без пробелов. Используется в URL и localStorage. **Не меняй `id` после публикации** — слетят голоса в demo-режиме.
-- `title` — короткое название, видно на карточке.
-- `description` — одна строка, объясняет критерий.
-- `nominees` — массив участников (см. ниже).
-- Порядок карточек = порядок элементов в массиве.
-
-### Как добавить участника
-
-В массив `nominees` категории добавь элемент:
+### Участник
 
 ```json
 {
@@ -64,214 +295,34 @@
 }
 ```
 
-Поля:
-
-| Поле | Обязательное | Что это |
-| --- | --- | --- |
-| `id` | да | Уникальный в пределах категории. Стабильный. Используется в localStorage. |
-| `name` | да | Отображаемое имя. |
-| `ownerName` | нет | Автор/владелец персонажа, если применимо. |
-| `description` | нет | Короткое описание для карточки. |
-| `image` | нет | Путь к изображению. Если пусто — карточка покажет инициалы. |
-| `imageAlt` | нет | Alt-текст для доступности. |
-| `profileUrl` | нет | Ссылка на внешний профиль. Только HTTPS. |
-
-### Изображения
-
-- Баннеры участников сезона 2026 лежат в `assets/images/2026/nominees/`.
-- Логотип в шапке и подвале — `assets/images/2026/clay-awards-logo.webp`.
-- Используй относительные пути (`./assets/...`), чтобы работало на GitHub Pages как project site.
+- `id` — уникальный в пределах категории, стабильный.
+- `name` — обязательное.
+- `image` — если пусто, карточка покажет инициалы.
+- `profileUrl` — только HTTPS.
 
 ### Спонсор и команда
 
-- `sponsor` в `data/years/<год>.json` — блок спонсора: `name`, `image`, `imageAlt`. Показывается в разделе «О премии».
-- `credits` в `data/site.json` — команда: массив объектов `{ role, name, url }`. Если ссылки нет — оставь `url: ""`, имя отобразится без ссылки.
+- `sponsor` в `data/years/<год>.json` — блок «О премии»: `name`, `image`, `imageAlt`.
+- `credits` в `data/site.json` — массив `{ role, name, url }`.
 
-### Ограничения demo-режима
+### Изображения
 
-- Голос сохраняется в `localStorage`, а не на сервере.
-- Один голос на категорию действует **только в этом браузере**. Очистка данных или другое устройство — обход ограничения.
-- Никакой авторизации, никаких серверных проверок.
+- Баннеры участников: `assets/images/2026/nominees/`.
+- Логотип: `assets/images/2026/clay-awards-logo.webp`.
+- Используй относительные пути (`./assets/...`) — работает на GitHub Pages как project site.
 
-Подробнее про demo-режим — в [DEMO.md](./DEMO.md).
+### Ограничения fallback
 
----
+- Голоса не работают.
+- Нет авторизации.
+- Нет публикации результатов.
+- Нет админки.
 
-## 3. Supabase: после подключения backend
-
-Когда frontend переключат на Supabase, контент ведётся через таблицы. Схема — в [DATABASE.md](./DATABASE.md). Ниже — практические правила.
-
-### Сезон
-
-Один сезон = одна строка в `seasons`.
-
-| Поле | Что |
-| --- | --- |
-| `year` | Год, уникальный. |
-| `title` | Название (например, «CLAY AWARDS 2026»). |
-| `slug` | Стабильный идентификатор (например, `2026`). |
-| `description` | Описание сезона. |
-| `status` | `draft` → `nominations` → `voting` → `completed` → `archived`. |
-| `voting_starts_at`, `voting_ends_at` | Окно голосования. Проверяется на сервере. |
-| `results_published_at` | Выставляется **явно** администратором при публикации. |
-
-Не переводи сезон в `voting`, пока не готов список номинантов и не настроены даты. Не выставляй `results_published_at` при старте голосования — иначе публичные результаты станут видны до его окончания.
-
-### Категория
-
-Одна строка в `categories`.
-
-| Поле | Что |
-| --- | --- |
-| `season_id` | К какому сезону относится. |
-| `title` | Название. |
-| `slug` | Уникальный в пределах сезона. |
-| `description` | Критерий номинации. |
-| `icon` | Эмодзи или идентификатор иконки (опционально). |
-| `sort_order` | Порядок отображения. |
-| `is_active` | Активна ли категория. Неактивные не показываются публично и не принимают голоса. |
-
-### Профиль fursona
-
-Один персонаж = одна строка в `fursonas`. Профиль переиспользуется между сезонами и категориями.
-
-Обязательные поля:
-
-- `slug` — уникальный глобально, латиницей.
-- `display_name` — публичное имя.
-
-Рекомендуемые поля:
-
-- `owner_name` — автор/владелец персонажа.
-- `short_bio` — короткое описание для карточки.
-- `full_bio` — расширенное описание для страницы профиля.
-- `avatar_url` — аватарка.
-- `banner_url` — обложка профиля.
-- `profile_url` — основной внешний профиль.
-
-### Участие в номинации
-
-Связка `fursona` + `category` + `season` = одна строка в `nominees`.
-
-| Поле | Что |
-| --- | --- |
-| `season_id`, `category_id`, `fursona_id` | Тройка уникальна. |
-| `nomination_note` | Заметка от администратора (опционально). |
-| `sort_order` | Порядок отображения в категории. |
-| `is_approved` | `true` — номинант виден публично и доступен для голосования. |
-
-**Правило:** до проверки `is_approved` должен оставаться `false`. Публичный read-полиси показывает только одобренных номинантов в активных категориях.
-
-### Социальные ссылки
-
-Одна ссылка = одна строка в `social_links`.
-
-| Поле | Что |
-| --- | --- |
-| `fursona_id` | К какому профилю. |
-| `platform` | `telegram`, `twitter`, `bluesky`, `furaffinity`, `deviantart`, `instagram`, `youtube`, `twitch`, `website` или свой slug. |
-| `label` | Подпись, которую увидит пользователь. |
-| `url` | Полный HTTPS URL. |
-| `sort_order` | Порядок отображения. |
-
-Ограничение `UNIQUE (fursona_id, platform, url)` не даст добавить дубль.
-
-### Галерея
-
-Одна работа = одна строка в `gallery_items`.
-
-| Поле | Что |
-| --- | --- |
-| `fursona_id` | К какому профилю. |
-| `media_type` | `image`, `video`, `link`. |
-| `media_url` | Адрес изображения или страницы контента. |
-| `thumbnail_url` | Превью, если отличается от оригинала. |
-| `alt_text` | Описание для доступности. |
-| `title`, `description` | Подпись к работе. |
-| `sort_order` | Порядок в галерее. |
-| `is_featured` | Выделить работу. |
-
-Рекомендуется 3–8 лучших работ на профиль. Не загружай чужие арты без разрешения автора.
-
-### Медиа: Supabase Storage
-
-Файлы хранятся в bucket `furwards-media`:
-
-- публичное чтение;
-- запись, обновление, удаление — только для `admin`;
-- лимит размера — 10 MiB;
-- разрешённые MIME — `image/jpeg`, `image/png`, `image/webp`, `image/gif`.
-
-В таблицах храни публичный URL объекта (а не путь) — так проще отображать. Если файл нужно сделать приватным, используй другой bucket и signed URLs (в текущей конфигурации не настроено).
-
-### Порядок добавления номинации через SQL
-
-Пока админ-панели нет, добавление идёт через SQL Editor Supabase.
-
-```sql
--- 1. Сезон (если ещё нет)
-insert into public.seasons (year, title, slug, description, status)
-values (2027, 'CLAY AWARDS 2027', '2027', 'Премия 2027 года', 'draft')
-returning id;
-
--- 2. Категория
-insert into public.categories (season_id, title, slug, description, sort_order, is_active)
-values ('<SEASON_UUID>', 'Стример года', 'best-streamer',
-        'Самый яркий стример сезона', 10, true)
-returning id;
-
--- 3. Профиль
-insert into public.fursonas (slug, display_name, short_bio, avatar_url)
-values ('fursona-slug', 'Имя', 'Короткое описание',
-        'https://<project>.supabase.co/storage/v1/object/public/furwards-media/avatars/fursona-slug.webp')
-returning id;
-
--- 4. Участие в номинации
-insert into public.nominees (season_id, category_id, fursona_id, sort_order, is_approved)
-values ('<SEASON_UUID>', '<CATEGORY_UUID>', '<FURSONA_UUID>', 10, true)
-returning id;
-```
-
-Для массового добавления участников удобнее скрипт или SQL-файл, но **не** коммить в репозиторий реальные UUID и данные — они привязаны к конкретному проекту. Держи seed-скрипты отдельно, вне `supabase/seed/seed.sql` (который применяется локально и попадает в git).
-
-### Публикация результатов
-
-Публикация — **отдельное действие**, а не автоматический переход:
-
-1. Убедись, что голосование завершено (`voting_ends_at` прошло или статус уже `completed`).
-2. Вызови `publish_season_results('<SEASON_UUID>')` (RPC, доступна только `admin`).
-3. Проверь, что `public_vote_results` возвращает строки для этого сезона.
-
-Не выставляй `results_published_at` вручную через `UPDATE` — используй RPC, чтобы не пропустить проверку прав.
+Как только `config.js` заполнен — данные идут из Supabase, JSON **не используется**.
 
 ---
 
-## 4. Модерация
-
-Перед публикацией номинанта проверь:
-
-- **Корректность ссылок.** HTTPS, не 404, не закрытая группа, не приватный аккаунт без доступа.
-- **Качество аватарки.** Достаточное разрешение, читаемое изображение, не заглушка.
-- **Согласие автора.** Изображения и арты используются с разрешения правообладателя.
-- **Отсутствие дублей.** Один fursona не должен дважды попадать в одну категорию (БД это гарантирует через `UNIQUE`, но проверь и на уровне данных).
-- **Соответствие номинации.** Участник действительно относится к категории.
-- **Отсутствие оскорбительного контента.** Имена, описания, изображения.
-
-До проверки `is_approved` должен быть `false`. Публичный read-полиси показывает только одобренных номинантов в активных категориях.
-
-### Проверка перед стартом голосования
-
-- [ ] Все категории активны (`is_active = true`).
-- [ ] Все номинанты одобрены (`is_approved = true`).
-- [ ] `voting_starts_at` и `voting_ends_at` заполнены и корректны.
-- [ ] `status = 'voting'`.
-- [ ] `results_published_at IS NULL`.
-- [ ] `supabase test db` — зелёный (если менялась схема).
-- [ ] CAPTCHA и rate limiting настроены (если это production-запуск).
-
----
-
-## 5. Частые ошибки
+## 7. Частые ошибки
 
 | Ошибка | Что не так | Что делать |
 | --- | --- | --- |
@@ -279,30 +330,35 @@ returning id;
 | `23505` на `votes` | Пользователь уже голосовал в этой категории | Голос неизменяем, это правило |
 | `22023` на `cast_vote` | Категория неактивна или номинант не одобрен | Проверь `is_active` и `is_approved` |
 | `55000` на `cast_vote` | Сезон не в `voting` или вне окна времени | Проверь `status`, `voting_starts_at`, `voting_ends_at` |
+| `22023` на `admin_update_season` | `status = 'voting'`, но `voting_ends_at` пусто | Заполни `voting_ends_at` |
 | `23503` на `delete` | Попытка удалить сущность с голосами | Используй `archived` вместо удаления |
-| `P0001` на `update profiles` | Попытка сменить роль не-админом | Только администратор, только через SQL Editor |
+| `P0001` на `update profiles` | Попытка сменить роль не-админом (или из SQL Editor без `session_replication_role = replica`) | См. §2 «Вход» и [DATABASE.md §10](./DATABASE.md#10-назначение-администратора) |
 | `public_vote_results` пустой после публикации | Не выполнен `publish_season_results` или не выставлен `results_published_at` | Вызови RPC, проверь статус |
 | `permission denied for function cast_vote` | Запрос от `anon` | RPC отозвана у `anon`, нужна авторизация |
-| `Administrator access required` | `voter` вызывает `admin_vote_results` или `publish_season_results` | Нужна роль `admin` |
+| `Administrator access required` | `voter` вызывает `admin_*` или `publish_season_results` | Нужна роль `admin` |
+| `PGRST116` на публичном сайте | Нет активного сезона в `nominations` / `voting` / `completed` | Создай сезон и переведи в нужный статус (см. §2) |
 
 ---
 
-## 6. Где что искать
+## 8. Где что искать
 
 - **Схема БД, связи, установка Supabase** — [DATABASE.md](./DATABASE.md).
-- **Модель голосования, RLS, RPC, тесты** — [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md).
+- **Модель голосования, RLS, RPC, audit trail** — [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md).
 - **Архитектура и правила импортов** — [ARCHITECTURE.md](./ARCHITECTURE.md).
 - **Безопасность и что нельзя коммить** — [SECURITY.md](../SECURITY.md).
 - **Участие в разработке** — [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---
 
-## 7. Что появится позже
+## 9. Что появится позже
 
-- **Админ-панель** — добавление сезонов, категорий, номинантов, fursonas через UI, загрузка медиа в Storage, публикация результатов. Пока — SQL Editor или JSON.
-- **Страница профиля fursona** — публичный просмотр `full_bio`, ссылок, галереи.
-- **Публичная страница результатов** — после `results_published_at`.
-- **Импорт/экспорт CSV** — для массового добавления номинантов и выгрузки результатов.
-- **CAPTCHA и rate limiting** — перед `cast_vote`.
+- **UI загрузки медиа** в админке (uploader с превью, прогрессом).
+- **Страница профиля фурсоны** (`#fursona/:slug` — `full_bio`, соцсети, галерея).
+- **Audit log в админке** (сейчас только SQL Editor).
+- **Удаление сезонов / категорий** через админку (`admin_delete_*`).
+- **Редактирование фурсоны** через UI (`admin_update_fursona` уже есть).
+- **Кнопки быстрой смены статуса** («Открыть голосование», «Завершить»).
+- **Импорт / экспорт CSV** для массового добавления номинантов и выгрузки результатов.
+- **CAPTCHA и rate limiting** перед `cast_vote`.
 
-Пока этих инструментов нет — используй JSON (demo) или SQL Editor (Supabase).
+Пока этих инструментов нет — используй админку, SQL Editor или JSON (fallback).

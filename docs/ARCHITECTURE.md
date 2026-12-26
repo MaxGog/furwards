@@ -355,15 +355,20 @@ furwards/
 
 ```
 supabase/
-├── config.toml
-├── migrations/
-│   ├── 202611250001_initial_schema.sql
-│   ├── 202612250000_pgtap.sql
-│   ├── 202612250001_lock_votes_and_results.sql
-│   ├── 202612250002_schema_review.sql
-│   └── 202612250003_fix_handle_new_user.sql
+├── config.toml            # конфигурация локального стека
+├── migrations/            # схема БД, RLS, RPC, триггеры, view
+│   ├── 20261124000000_bootstrap_extensions.sql
+│   ├── 20261125000000_initial_schema.sql
+│   ├── 20261125000001_votes_immutable_and_results.sql
+│   ├── 20261125000002_staff_and_visibility.sql
+│   ├── 20261125000003_delete_protection.sql
+│   ├── 20261125000004_publication.sql
+│   ├── 20261125000005_updated_at_triggers.sql
+│   ├── 20261125000006_handle_new_user.sql
+│   ├── 20261125000007_admin_audit_log.sql
+│   └── 20261226000000_venue_and_banner.sql
 ├── seed/
-│   └── seed.sql
+│   └── seed.sql           # опциональные демо-данные
 └── tests/
     └── database/
         ├── 01_schema.test.sql
@@ -377,8 +382,10 @@ supabase/
 Правила:
 
 - Миграции применяются в лексикографическом порядке имён. **Не переименовывай** уже применённые файлы.
-- Новая миграция — новый файл `YYYYMMDDHHMM_<описание>.sql`.
+- Новая миграция — новый файл `YYYYMMDDHHMMSS_<описание>.sql` (14 цифр).
+- `version` в `schema_migrations` — первые 14 цифр имени; два файла с одинаковым timestamp → `23505`.
 - Изменения схемы — **только** новой миграцией. Не переписывай уже применённые.
+- Новые расширения (`pgtap`, `pgcrypto` и т.п.) — в bootstrap-миграции или новой bootstrap-миграции с датой раньше остальных.
 - Новая таблица с пользовательскими данными — **обязательно** с RLS и тестами.
 - Новая RPC — с `revoke ... from anon`, `grant ... to authenticated` и тестами.
 

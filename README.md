@@ -1,6 +1,6 @@
 # 🦊 Furwards · CLAY AWARDS
 
-[![Database tests](https://github.com/<owner>/<repo>/actions/workflows/db-tests.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/db-tests.yml)
+[![Database tests](https://github.com/maxgog/furwards/actions/workflows/db-tests.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/db-tests.yml)
 [![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![Vanilla JS](https://img.shields.io/badge/frontend-Vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -299,11 +299,16 @@ Backend — это Supabase. В репозитории он представле
 supabase/
 ├── config.toml            # конфигурация локального стека
 ├── migrations/            # схема БД, RLS, RPC, триггеры, view
-│   ├── 202611250001_initial_schema.sql
-│   ├── 202612250000_pgtap.sql
-│   ├── 202612250001_lock_votes_and_results.sql
-│   ├── 202612250002_schema_review.sql
-│   └── 202612250003_fix_handle_new_user.sql
+│   ├── 20261124000000_bootstrap_extensions.sql
+│   ├── 20261125000000_initial_schema.sql
+│   ├── 20261125000001_votes_immutable_and_results.sql
+│   ├── 20261125000002_staff_and_visibility.sql
+│   ├── 20261125000003_delete_protection.sql
+│   ├── 20261125000004_publication.sql
+│   ├── 20261125000005_updated_at_triggers.sql
+│   ├── 20261125000006_handle_new_user.sql
+│   ├── 20261125000007_admin_audit_log.sql
+│   └── 20261226000000_venue_and_banner.sql
 ├── seed/
 │   └── seed.sql           # опциональные демо-данные
 └── tests/
@@ -312,12 +317,11 @@ supabase/
 
 ### Ключевые объекты
 
-| Объект | Назначение |
-| --- | --- |
 | `cast_vote(uuid, uuid, uuid)` | Единственный путь записи голоса |
 | `admin_vote_results(uuid)` | Live-статистика для администратора |
 | `publish_season_results(uuid)` | Публикация результатов сезона |
 | `public_vote_results` (view) | Публичные агрегаты после публикации |
+| `season_ceremony` (view) | Церемония сезона одним JSONB-объектом (venue + время) |
 | `admin_audit_log` | История административных действий |
 | `protect_profile_role` | Триггер: пользователь не может повысить себе роль |
 | `prevent_delete_with_votes` | Триггер: запрет удаления сущностей с голосами |
@@ -325,7 +329,8 @@ supabase/
 ### Миграции
 
 - Применяются в лексикографическом порядке имён. **Не переименовывай** уже применённые файлы.
-- Новая миграция — новый файл `YYYYMMDDHHMM_<описание>.sql`.
+- Новая миграция — новый файл `YYYYMMDDHHMMSS_<описание>.sql` (14 цифр: версия + имя).
+- `version` в `schema_migrations` — это первые 14 цифр имени. Два файла с одинаковым timestamp → `23505`.
 - Перед пушем в прод прогони локально: `supabase db reset --no-seed && supabase test db`.
 
 ### Edge Functions
@@ -543,7 +548,7 @@ furwards/
 
 - **Организатор:** Hoshi_TC — [Telegram](https://t.me/hoshitc)
 - **Разработчик:** Max Upshur — [Telegram](https://t.me/maxupshurlive)
-- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furawards/issues)
-- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furawards/discussions)
+- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furwards/issues)
+- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furwards/discussions)
 
 По вопросам безопасности — приватно, через GitHub profile или Telegram.

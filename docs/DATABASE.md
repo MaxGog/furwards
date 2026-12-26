@@ -12,11 +12,16 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 
 | Файл | Что содержит |
 |---|---|
-| `202611250001_initial_schema.sql` | Базовая схема: таблицы, enum, индексы, RLS, `cast_vote` (версия с `UPDATE`), Storage, `protect_profile_role`. |
-| `202612250000_pgtap.sql` | Расширение `pgtap` в схеме `extensions` (для тестов). |
-| `202612250001_lock_votes_and_results.sql` | Неизменяемый `cast_vote`, `admin_vote_results`, `public_vote_results` после публикации, `is_staff` → только `admin`. |
-| `202612250002_schema_review.sql` | `handle_new_user`, `set_updated_at`, `prevent_delete_with_votes`, `publish_season_results`, `public_vote_results` с `security_barrier`, `admin_audit_log`, политики на активные категории и одобренных номинантов. |
-| `202612250003_fix_handle_new_user.sql` | Fallback username через `md5` (замена префикса UUID, который давал коллизии). |
+| `20261124000000_bootstrap_extensions.sql` | Расширения `pgcrypto` и `pgtap` в схеме `extensions`. Bootstrap-шаг перед базовой схемой. |
+| `20261125000000_initial_schema.sql` | Базовая схема: таблицы, enum (`user_role`, `season_status`, `gallery_media_type`), индексы, RLS, `cast_vote` (ранняя версия), Storage bucket `furwards-media`, `protect_profile_role`. |
+| `20261125000001_votes_immutable_and_results.sql` | Неизменяемый `cast_vote` (insert-only, `for share` на сезоне), `admin_vote_results`, `public_vote_results` с `security_barrier`. |
+| `20261125000002_staff_and_visibility.sql` | `is_staff` → `is_admin` (роль `moderator` лишена привилегий), `is_admin` доступна `anon`, политики на активные категории и одобренных номинантов, индекс `votes_voter_idx`. |
+| `20261125000003_delete_protection.sql` | Триггер `prevent_delete_with_votes` (запрет удаления сущностей с голосами). |
+| `20261125000004_publication.sql` | `publish_season_results` — идемпотентная публикация результатов. |
+| `20261125000005_updated_at_triggers.sql` | `set_updated_at` и триггеры на `seasons`, `categories`, `fursonas`. |
+| `20261125000006_handle_new_user.sql` | Финальная версия `handle_new_user` с md5-fallback для `username`. |
+| `20261125000007_admin_audit_log.sql` | Таблица `admin_audit_log` и её RLS-политика. |
+| `20261226000000_venue_and_banner.sql` | `categories.banner_url`, venue-поля (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`) и enum `venue_kind` на `seasons`, view `season_ceremony`. |
 
 ### Правила
 
@@ -24,6 +29,7 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 - Не переписывай их содержимое — пиши новую миграцию.
 - Новая таблица с пользовательскими данными → RLS → тесты.
 - Новая RPC → `revoke ... from anon`, `grant ... to authenticated` → тесты.
+- Новые расширения — в `bootstrap_extensions.sql` (или новой bootstrap-миграции с датой раньше остальных).
 - Новая миграция → `supabase db reset --no-seed && supabase test db` должно быть зелёным.
 
 ---
@@ -33,7 +39,7 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 | Таблица | Назначение | Ключевые связи |
 |---|---|---|
 | `profiles` | Аккаунт и роль пользователя | `auth.users.id` |
-| `seasons` | Год, статус, окно голосования | — |
+| `seasons` | Год, статус, окно голосования, церемония | — |
 | `categories` | Номинации сезона | `season_id → seasons.id` |
 | `fursonas` | Переиспользуемые публичные профили | — |
 | `social_links` | Ссылки профиля | `fursona_id → fursonas.id` |
@@ -57,13 +63,17 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 - `status` — `draft`, `nominations`, `voting`, `completed`, `archived`.
 - `voting_starts_at`, `voting_ends_at` — окно голосования. Проверяется на сервере через `now()`.
 - `results_published_at` — выставляется **явно** через `publish_season_results()`. Не при старте голосования.
-- Ограничение `voting_ends_at > voting_starts_at`, если оба заданы.
+- `venue_kind` — enum `online` / `offline` / `hybrid`, режим проведения церемонии.
+- `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url` — описание площадки. `venue_country_code` — ISO 3166-1 alpha-2 (uppercase).
+- `ceremony_starts_at`, `ceremony_ends_at` — время церемонии. Независимо от окна голосования.
+- Ограничения: `voting_ends_at > voting_starts_at`, `ceremony_ends_at > ceremony_starts_at`, форматы URL и country code (если заданы).
 
 **`categories`**
 
 - `UNIQUE (season_id, slug)` — slug уникален в пределах сезона.
 - `UNIQUE (id, season_id)` — для составного FK из `nominees`.
 - `is_active` — неактивные категории не видны публично и не принимают голоса.
+- `banner_url` — баннер/обложка категории (nullable), формат URL или относительного пути.
 
 **`fursonas`**
 
@@ -102,6 +112,8 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 - Составной FK голоса не позволит проголосовать за номинанта из другой категории или сезона.
 - Сезон, категория или номинант с голосами **не могут быть удалены** (триггер `prevent_delete_with_votes`). Используй `archived`.
 - Пользователь не может повысить себе роль (триггер `protect_profile_role`).
+- Окно голосования: `voting_ends_at > voting_starts_at`, если оба заданы.
+- Окно церемонии: `ceremony_ends_at > ceremony_starts_at`, если оба заданы.
 
 ---
 
@@ -150,6 +162,14 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 - `security_barrier = true` — защита от обхода RLS через view.
 - `grant select` для `anon`, `authenticated`.
 - До публикации возвращает 0 строк для активного сезона — это ожидаемо.
+
+### `season_ceremony`
+
+- Возвращает `(season_id, year, title, status, ceremony_starts_at, ceremony_ends_at, venue jsonb)`.
+- `venue` — объект `{ kind, name, address, city, country_code, url }` без null-полей (`jsonb_strip_nulls`). Если церемония не задана — `{}`.
+- `security_barrier = true` — наследует видимость `seasons` (не-`draft`).
+- `grant select` для `anon`, `authenticated`.
+- Удобна для фронтенда, чтобы не знать раскладку venue-колонок.
 
 ---
 
@@ -241,6 +261,8 @@ supabase db push
 
 **Не применяй миграции вручную через SQL Editor** — иначе история разойдётся с репозиторием, и следующий `db push` может упасть.
 
+> **Замечание про `pgtap`:** расширение `pgtap` устанавливается миграцией `bootstrap_extensions.sql`. В managed Supabase оно может быть недоступно. Если `supabase db push` падает на `create extension if not exists pgtap` — на staging/prod вынеси установку `pgtap` в отдельную bootstrap-миграцию, которая выполняется с условием, или отключи тесты в CI перед пушем. Локально и в CI `pgtap` работает.
+
 ### Seed
 
 `supabase/seed/seed.sql` — опциональные демо-данные (один сезон `2026` в статусе `nominations`). Применяется при `supabase db reset` (без `--no-seed`). Не содержит реальных номинантов.
@@ -297,14 +319,37 @@ values (2027, 'CLAY AWARDS 2027', '2027', 'Премия 2027 года', 'draft')
 returning id;
 ```
 
+### Задать место и время церемонии
+
+```sql
+update public.seasons
+set venue_kind = 'offline',
+    venue_name = 'ConFuzzled',
+    venue_address = '123 Example St',
+    venue_city = 'London',
+    venue_country_code = 'GB',
+    venue_url = 'https://confuzzled.org.uk',
+    ceremony_starts_at = '2026-05-23 18:00:00+00',
+    ceremony_ends_at   = '2026-05-23 21:00:00+00'
+where id = '<SEASON_UUID>';
+```
+
+Для онлайн-церемонии достаточно `venue_kind = 'online'`, `venue_url`, `venue_name` и времени. `address`/`city`/`country_code` оставь пустыми.
+
 ### Добавить категорию
 
 ```sql
-insert into public.categories (season_id, title, slug, description, icon, sort_order, is_active)
-values ('<SEASON_UUID>', 'Фурри-стример года', 'furry-streamer',
-        'Самый яркий стример сезона', '🎥', 40, true)
+insert into public.categories
+  (season_id, title, slug, description, icon, banner_url, sort_order, is_active)
+values
+  ('<SEASON_UUID>', 'Фурри-стример года', 'furry-streamer',
+   'Самый яркий стример сезона', '🎥',
+   'https://<project>.supabase.co/storage/v1/object/public/furwards-media/categories/furry-streamer.webp',
+   40, true)
 returning id;
 ```
+
+`banner_url` — необязателен; если пусто, страница покажет `icon`.
 
 ### Добавить fursona и участие в номинации
 
@@ -354,6 +399,13 @@ select * from public.admin_vote_results('<SEASON_UUID>');
 select * from public.public_vote_results
 where season_id = '<SEASON_UUID>'
 order by category_id, vote_count desc;
+```
+
+### Посмотреть церемонию
+
+```sql
+select * from public.season_ceremony
+where season_id = '<SEASON_UUID>';
 ```
 
 ---

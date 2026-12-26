@@ -163,3 +163,21 @@ export async function adminUpdateFursona(fursonaId, patch) {
   if (error) throw error;
   return data;
 }
+
+export async function adminVoteResults(seasonId = null) {
+  requireClient();
+  const { data, error } = await supabase.rpc("admin_vote_results", {
+    p_season_id: seasonId
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function adminPublishSeason(seasonId) {
+  requireClient();
+  const { data, error } = await supabase.rpc("publish_season_results", {
+    p_season_id: seasonId
+  });
+  if (error) throw error;
+  return data;
+}

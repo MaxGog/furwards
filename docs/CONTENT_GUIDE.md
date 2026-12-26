@@ -2,7 +2,7 @@
 
 Документ описывает, как добавлять и редактировать контент: категории, участников, профили, ссылки, галереи. Сейчас контент можно вести двумя способами — через JSON (demo-режим) или через Supabase (после подключения frontend к backend). Ниже — оба, с пометкой, что где применимо.
 
-Связанные документы: [DATABASE.md](./DATABASE.md), [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md), [DEMO.md](./DEMO.md), [ARCHITECTURE.md](./ARCHITECTURE.md).
+Связанные документы: [DATABASE.md](./DATABASE.md), [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md), [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ---
 
@@ -292,7 +292,6 @@ returning id;
 - **Схема БД, связи, установка Supabase** — [DATABASE.md](./DATABASE.md).
 - **Модель голосования, RLS, RPC, тесты** — [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md).
 - **Архитектура и правила импортов** — [ARCHITECTURE.md](./ARCHITECTURE.md).
-- **Demo-режим и как его редактировать** — [DEMO.md](./DEMO.md).
 - **Безопасность и что нельзя коммить** — [SECURITY.md](../SECURITY.md).
 - **Участие в разработке** — [CONTRIBUTING.md](../CONTRIBUTING.md).
 

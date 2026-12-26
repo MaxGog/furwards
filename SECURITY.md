@@ -38,7 +38,7 @@
 Хороший отчёт позволяет воспроизвести проблему и оценить серьёзность. Приложи:
 
 - **Краткое описание** — что за уязвимость, к какому классу относится (broken access control, SQL injection, privilege escalation, XSS, и т.п.).
-- **Затронутый компонент** — таблица, RPC-функция, RLS-политика, frontend-модуль, workflow.
+- **Затронутый компонент** — таблица, RPC-функция (`cast_vote`, `admin_vote_results`, `publish_season_results`), RLS-политика, frontend-модуль (`features/auth/auth-widget.js`, `services/vote-service.js`, `features/voting.js`, `services/supabase.js`), workflow.
 - **Шаги воспроизведения** — минимальная последовательность запросов или действий. Для SQL-уязвимостей — конкретные `select`/`insert`/RPC-вызовы.
 - **Ожидаемое поведение** — что должно было произойти по правилам модели.
 - **Фактическое поведение** — что происходит на самом деле. Если возможно, приложи SQLSTATE и текст ошибки.
@@ -49,7 +49,8 @@
 
 **Не прикладывай:**
 
-- Реальные секреты (`service_role` key, database password, OAuth client secrets).
+- Реальные секреты (`secret` key / `sb_secret_...`, database password, OAuth client secrets).
+- Токены сессии Supabase Auth (`access_token`, `refresh_token`) и содержимое `localStorage`.
 - Персональные данные других пользователей.
 - Эксплуатационные детали в открытых каналах.
 
@@ -63,12 +64,13 @@
 
 - **Обход RLS** — пользователь видит или изменяет данные, к которым не должен иметь доступ.
 - **Обход ограничений голосования** — повторный голос, изменение голоса, голос за неодобренного номинанта, голос в неактивной категории, голос вне временного окна.
+- **Обход `revoke from anon` на `cast_vote`** — если аноним может вызвать RPC (например, после `grant execute ... to anon` в новой миграции).
 - **Обход прав администратора** — `voter` может вызвать `admin_*` RPC, изменить роль, опубликовать результаты, увидеть live-статистику.
 - **SQL-инъекции** — в RPC-функциях, динамическом SQL, триггерах.
 - **Утечка результатов до публикации** — `public_vote_results` возвращает строки до `results_published_at`.
 - **Повышение привилегий** — self-promotion через `profiles`, обход `protect_profile_role`.
 - **Обход `prevent_delete_with_votes`** — удаление сущности с голосами через каскад или альтернативный путь.
-- **Утечка секретов** — `service_role` key, database password, OAuth secrets в Git, frontend, логах, workflow.
+- **Утечка секретов** — `secret` key (`sb_secret_...`, бывший `service_role`), database password, OAuth secrets в Git, frontend, логах, workflow.
 - **Проблемы Storage** — публичный доступ к приватным файлам, upload/update/delete без staff-прав.
 - **XSS во frontend** — если пользовательские данные (имена, описания, ссылки) выводятся без экранирования.
 - **Уязвимости в зависимостях** — `@supabase/supabase-js`, Supabase CLI, Docker-образы.
@@ -139,22 +141,27 @@
 
 ### Секреты
 
-- В браузере допустим **только** Supabase anon / publishable key.
-- `service_role` key, database password, OAuth client secrets **никогда** не попадают в Git, frontend, публичные логи.
+- В браузере допустим **только** Supabase publishable / anon key (`sb_publishable_...`).
+- `secret` key (`sb_secret_...`, бывший `service_role`), database password, OAuth client secrets **никогда** не попадают в Git, frontend, публичные логи.
+- `sb_publishable_...` **можно** коммитить в `config.js` — он уходит в браузер, защита — в RLS. `sb_secret_...` — нельзя.
 - Секреты в CI — только через GitHub Actions Secrets. Не через `env:` в открытом виде, не через `echo` в логах.
-- `.env`, `supabase/.env`, `supabase/.temp/`, `supabase/.branches/` — в `.gitignore`.
+- `.env`, `supabase/.env`, `supabase/.temp/`, `supabase/.branches/`, `supabase/snippets/` — в `.gitignore`.
+- `supabase/snippets/` — личные SQL-черновики Studio. Не коммитить, содержит локальные UUID и промежуточные запросы.
 
 ### Доступ к данным
 
 - **Все** таблицы с пользовательскими данными имеют RLS. Новая таблица без RLS — блокер для merge.
 - RLS-политики проверяют **`auth.uid()`** и роли, а не полагаются на клиентские проверки.
 - Запись голосов — **только** через RPC `cast_vote`. Прямой `INSERT/UPDATE/DELETE` в `votes` из браузера запрещён.
+- Аноним не может вызвать `cast_vote`: в миграции `revoke all ... from anon`. PostgREST возвращает `permission denied for function cast_vote` (401). Не возвращай `grant execute ... to anon` без явной причины — это откроет голосование без логина.
+- `getMyVotes()` для анонима возвращает `{}` через RLS (`voter_id = auth.uid()`). Это ожидаемо, не баг.
 - Административные операции — через RPC с проверкой `is_admin()`.
 - Административные роли назначаются **только** вручную доверенным администратором. Публичной регистрации администраторов нет.
 
 ### Проверки на сервере
 
 - **Не доверяй проверкам, которые существуют только в JavaScript.** UI может быть обойдён (DevTools, curl, скрипт).
+- Клиентская проверка в `voting.js` (залогинен ли пользователь, есть ли уже голос) — только UX. Защита — `cast_vote` (RPC) и RLS на `votes`.
 - Время голосования проверяется **на сервере** через `now()`, а не по часам браузера.
 - Активность категории, одобрение номинанта, статус сезона — всё проверяется в RPC.
 - `results_published_at` не выставляется автоматически. Публикация — явное действие администратора.
@@ -164,17 +171,21 @@
 - **Один неизменяемый голос** на пользователя в категории сезона. Ограничение `UNIQUE (season_id, category_id, voter_id)`.
 - **Публичные результаты** доступны только после `status in ('completed', 'archived')` и `results_published_at IS NOT NULL`.
 - **Live-статистика** — только через `admin_vote_results()`, только для администратора.
+- **Анонимный вызов `cast_vote`** отклоняется PostgREST (`permission denied`, 401), потому что RPC отозвана у `anon`. Frontend маппит это в «Войдите, чтобы проголосовать.». Это часть модели, а не ошибка конфигурации.
 
 ### Frontend
 
-- Пользовательские данные (имена, описания, ссылки) экранируются перед вставкой в HTML. `innerHTML` с непроверенными данными — блокер.
-- `config.js` содержит только публичные параметры. Не секреты.
+- Пользовательские данные (имена, описания, ссылки) экранируются перед вставкой в HTML. `innerHTML` с непроверенными данными — блокер. В проекте для этого используется `escapeHtml` в `nomination-list.js` и `pages.js`.
+- `config.js` содержит только `supabaseUrl`, publishable key (`sb_publishable_...`) и `authProvider`. `sb_publishable_...` — публичный, коммитить можно. `sb_secret_...` — никогда.
+- Сессия Supabase Auth хранится в `localStorage` под ключом `sb-<project-ref>-auth-token`. Это нормально для SPA. Не логируй `access_token` и не отправляй его в сторонние сервисы.
+- В локальной разработке `enable_confirmations = false` (см. `supabase/config.toml`). Перед публичным запуском включи подтверждение email или перейди на Discord OAuth; проверь redirect URLs.
+- `auth-widget.js` при `SIGNED_IN` / `SIGNED_OUT` перезагружает страницу, чтобы пересчитать `myVotes` и перерисовать карточки. Не убирай reload без замены на явный refetch.
 - OAuth redirect URLs ограничены списком в Supabase Auth.
 
 ### CI
 
 - Workflow не выполняет произвольный код из PR **с доступом к секретам**. `pull_request_target` с checkout PR-кода — запрещён.
-- Секреты доступны только шагам, которым они действительно нужны.
+- `db-tests.yml` использует локальный Supabase (`supabase start`) и не имеет доступа к секретам. Если добавишь деплой — секреты только через GitHub Secrets, не в открытом виде.
 - Артефакты (логи, сборки) не содержат секретов.
 
 ### Перед публичным запуском
@@ -183,16 +194,21 @@
 
 - [ ] RLS на всех таблицах, включая новые.
 - [ ] RPC `cast_vote` и `admin_*` — права (`revoke ... from anon`, `grant ... to authenticated`).
+- [ ] `cast_vote` всё ещё `revoke ... from anon` — pgTAP-тест `03_cast_vote.test.sql` это проверяет.
+- [ ] `getMyVotes()` для анонима возвращает `{}` (RLS на `votes`).
 - [ ] Storage policies (`furwards-media`): публичное чтение, запись только staff.
 - [ ] OAuth redirect URLs в Supabase Auth — только доверенные origin.
-- [ ] `config.js` — только anon key.
+- [ ] Auth: включить email confirmations (`enable_confirmations = true`) или перейти на Discord OAuth.
+- [ ] `config.js` — только publishable key (`sb_publishable_...`), не `sb_secret_...`. Проверь: `grep -n "sb_secret" config.js` — пусто.
+- [ ] `myVotes` не хранится в `localStorage` (там только Supabase auth token). Проверь в DevTools → Application → Local Storage.
 - [ ] CAPTCHA (Turnstile / hCaptcha) перед `cast_vote`.
 - [ ] Rate limiting перед `cast_vote` (Edge Function или Cloudflare Worker).
 - [ ] Мониторинг аномалий (всплеск голосов, массовая регистрация).
 - [ ] План реакции на инцидент: кто отключает голосование, как откатываются результаты.
 - [ ] `supabase test db` — зелёный.
 - [ ] Все миграции применены в production (`supabase db push`).
-- [ ] Нет незакоммиченных секретов и не удалённых из истории файлов (`.env`, старые ключи).
+- [ ] Нет незакоммиченных секретов и не удалённых из истории файлов (`.env`, старые ключи, `sb_secret_...`).
+- [ ] `supabase/snippets/` в `.gitignore` и не в репозитории.
 
 ---
 
@@ -205,6 +221,7 @@
 - **Не публиковать** детали до согласованной даты.
 - **Не атаковать** production сверх необходимого для воспроизведения. Локальный стек (`supabase start`) — идеальная среда для экспериментов.
 - **Не перебирать** чужие аккаунты и не пытаться получить доступ к данным других пользователей за пределами PoC.
+- **Не пытайся получить `sb_secret_...` через frontend** — его там нет. Если нашёл в репозитории — это утечка, сообщи приватно.
 
 Если ты не уверен, разрешено ли конкретное действие — спроси до, а не после.
 

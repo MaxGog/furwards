@@ -7,6 +7,46 @@
 
 ## [Unreleased]
 
+### Added
+
+- Frontend подключён к Supabase:
+  - `assets/js/services/supabase.js` — клиент `@supabase/supabase-js@2` (ESM через jsDelivr).
+  - `assets/js/services/season-repository.js` — чтение сезона, категорий, номинантов; JSON fallback при пустом `config.js`.
+  - `assets/js/services/vote-service.js` — `castVote()` (RPC `cast_vote`), `getMyVotes()`, `signOut()`.
+  - `assets/js/features/auth/auth-widget.js` — email/password sign in / sign up / sign out; reload на `SIGNED_IN` / `SIGNED_OUT`.
+- `assets/js/features/voting.js` — голос через RPC `cast_vote`; `mapVoteError` покрывает все SQLSTATE + `permission denied` / `Could not find the function` (PostgREST блокирует анонима из-за `revoke from anon`).
+- `assets/js/features/nomination-list.js` — состояние карточек из `myVotes` (не `localStorage`); null-check на `.vote-label`, `#vote-status`, `spinner`, `successMark`, `dialogStatus`, `closeButton`.
+- `assets/js/app.js` — `getMyVotes()` перед рендером; `myVotes` передаётся в `initNominationList` / `initVoting`; одноразовая очистка `furwards:v1:*` из `localStorage`.
+- `config.js` — локальные `supabaseUrl` и publishable key (`sb_publishable_...`); `authProvider: "email"`.
+- `index.html` — `#auth-slot` в шапке; удалён Cloudflare beacon (не нужен локально, даёт CORS-ошибку).
+- Миграция `20261226000000_venue_and_banner.sql`: `categories.banner_url`; venue-поля на `seasons` (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`); enum `venue_kind`; view `season_ceremony`.
+- Документация синхронизирована с интегрированным frontend: `README.md`, `SECURITY.md`, `ARCHITECTURE.md`, `DEMO.md`, `CONTENT_GUIDE.md`, `DATABASE.md`.
+
+### Changed
+
+- Голосование больше не использует `localStorage`. Источник истины — таблица `votes`; состояние карточек приходит из `getMyVotes()` (RLS: аноним видит `{}`, залогиненный — только свои голоса).
+- Миграции реорганизованы: 14-значные timestamp-имена, один concern на файл.
+  - `202612250002_schema_review.sql` разбит на `20261125000002_staff_and_visibility.sql`, `20261125000003_delete_protection.sql`, `20261125000004_publication.sql`, `20261125000005_updated_at_triggers.sql`, `20261125000007_admin_audit_log.sql`.
+  - `handle_new_user` сведён в один файл `20261125000006_handle_new_user.sql` (финальная md5-версия; промежуточные удалены).
+  - `202612250000_pgtap.sql` перенесён в `20261124000000_bootstrap_extensions.sql` вместе с `pgcrypto`.
+  - `public_vote_results` и `admin_vote_results` определяются один раз (финальные версии).
+- `README.md` — «Готово» пополнено (Supabase Auth, `cast_vote`, `getMyVotes`); «В работе» очищено; публичная страница результатов помечена как следующий приоритет.
+- `SECURITY.md` — терминология ключей приведена к новой версии Supabase CLI: `service_role` → `secret` (`sb_secret_...`), `anon` → `publishable` (`sb_publishable_...`); добавлены правила про `revoke from anon` на `cast_vote`, `getMyVotes` для анонима, сессию Auth в `localStorage`, `enable_confirmations`, `.gitignore` для `supabase/snippets/`.
+- `DEMO.md` — переписан как «Fallback-режим» (JSON без голосования), а не «текущий режим frontend».
+- `CONTENT_GUIDE.md` — Supabase основной способ ведения контента, JSON — fallback.
+- `DATABASE.md` — список миграций и объектов приведён к реальному дереву; добавлены venue-поля, `banner_url`, `season_ceremony`.
+
+### Removed
+
+- `assets/js/core/storage.js` — localStorage-голоса demo-режима больше не используются.
+
+### Fixed
+
+- `voting.js`: `TypeError: Cannot read properties of null (reading 'textContent')` — null-check на `.vote-label`, `#vote-status`, `spinner`, `successMark`, `dialogStatus`, `closeButton`.
+- Анонимный клик «Голосовать» больше не показывает «Не удалось отправить голос. Попробуйте ещё раз.» — `mapVoteError` распознаёт `permission denied` и `Could not find the function`, которые возвращает PostgREST из-за `revoke from anon` на `cast_vote`. Показывается «Войдите, чтобы проголосовать.».
+- После logout карточки больше не показывают «Голос учтён» — `auth-widget.js` на `SIGNED_OUT` перезагружает страницу, `getMyVotes()` для анонима возвращает `{}`.
+- Убрана клиентская `getUser()`-проверка в `vote-service.js`: `getUser()` без сессии возвращает `AuthSessionMissingError` с текстом, который не маппился в `mapVoteError`. Теперь RPC-путь даёт `permission denied` → корректный маппинг.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

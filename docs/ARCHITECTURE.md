@@ -25,10 +25,15 @@
 ### Готово
 
 - Статический frontend на HTML/CSS/Vanilla JS.
+- Frontend подключён к Supabase:
+  - `services/supabase.js` — клиент `@supabase/supabase-js@2` (ESM через jsDelivr).
+  - `services/season-repository.js` — чтение сезона, категорий, номинантов; JSON fallback при пустом `config.js`.
+  - `services/vote-service.js` — `castVote()` (RPC `cast_vote`), `getMyVotes()`, `signOut()`.
+  - `features/auth/auth-widget.js` — email/password sign in / sign up / sign out.
 - Схема PostgreSQL: `profiles`, `seasons`, `categories`, `fursonas`, `social_links`, `gallery_items`, `nominees`, `votes`, `admin_audit_log`.
 - RLS-политики для всех таблиц с пользовательскими данными.
 - RPC `cast_vote`, `admin_vote_results`, `publish_season_results`.
-- View `public_vote_results` с `security_barrier`.
+- View `public_vote_results` с `security_barrier`, `season_ceremony`.
 - Триггеры `protect_profile_role`, `prevent_delete_with_votes`, `handle_new_user`, `set_updated_at`.
 - Bucket `furwards-media` (публичное чтение, запись только staff).
 - pgTAP-тесты: 6 файлов, 42 теста.
@@ -36,28 +41,27 @@
 
 ### В работе
 
-- Переключение голосования с `localStorage` на `cast_vote`.
-- Модульная авторизация через Supabase Auth (Discord → Telegram OIDC).
-- Административная панель.
+- Публичная страница результатов (`public_vote_results` после `publish_season_results`). **Следующий приоритет.**
+- Административная панель: сезоны, категории, номинанты, fursonas, публикация.
 - Загрузка медиа через UI.
-- Публичная страница результатов.
+- Discord OAuth вместо email/password (для продакшена).
+- Telegram OIDC через Edge Function.
+- CAPTCHA и rate limiting перед `cast_vote`.
 
-### Demo-режим
+### Fallback-режим
 
-Пока frontend не подключён к Supabase, он работает в demo-режиме: контент читается из `data/site.json` и `data/years/<год>.json`, голоса сохраняются в `localStorage`. Это **не** реальное голосование. Инструкции по редактированию demo-контента — в [DEMO.md](./DEMO.md) и [CONTENT_GUIDE.md](./CONTENT_GUIDE.md).
-
-Если `config.js` содержит `supabaseUrl` и `supabaseAnonKey`, frontend может читать данные из Supabase. Запись голосов пока всё равно идёт в `localStorage` — переключение на RPC ещё не завершено.
+Если `config.js` пустой (нет `supabaseUrl` / `supabaseAnonKey`), frontend читает JSON из `data/` — для вёрстки без backend. Голоса в этом режиме **не работают**: `castVote` бросит ошибку «Supabase ещё не настроен». Инструкции по редактированию JSON — в [DEMO.md](./DEMO.md) и [CONTENT_GUIDE.md](./CONTENT_GUIDE.md).
 
 ---
 
 ## 3. Архитектурные принципы
 
-1. **Data-driven.** Номинации, сезоны, профили создаются в БД, а не прописываются в HTML. JSON в `data/` — только fallback для demo.
-2. **Single source of truth.** После подключения Supabase — PostgreSQL. Клиент не хранит «правду» о голосах и результатах.
+1. **Data-driven.** Номинации, сезоны, профили создаются в БД, а не прописываются в HTML. JSON в `data/` — только fallback.
+2. **Single source of truth.** PostgreSQL — источник правды о голосах и результатах. Клиент не хранит их в `localStorage`; `myVotes` приходит из `getMyVotes()` (RLS: аноним видит `{}`, залогиненный — только свои голоса).
 3. **Разделение сущностей.** `fursonas` — постоянный профиль участника. `nominees` — участие профиля в конкретной номинации конкретного сезона. Один `fursona` может участвовать в нескольких категориях и сезонах.
 4. **Feature-oriented frontend.** Страницы, сервисы, фичи и общие компоненты разделены. Направление зависимостей — одно, сверху вниз.
 5. **Security by default.** Права проверяются в PostgreSQL через RLS и RPC. Клиентский код не считается доверенным. UI может прятать кнопки, но защита — только на сервере.
-6. **Static hosting.** GitHub Pages раздаёт только статику. Секретные ключи (`service_role`, OAuth secrets) в репозиторий не попадают.
+6. **Static hosting.** GitHub Pages раздаёт только статику. `sb_secret_...` (бывший `service_role`), OAuth secrets и database password в репозиторий не попадают. `sb_publishable_...` в `config.js` коммитить **можно** — он уходит в браузер, защита — в RLS.
 7. **Иммутабельность голоса.** После успешной записи голос нельзя изменить или отозвать. Это правило зафиксировано в схеме и RPC, а не в UI.
 8. **Воспроизводимость.** Схема БД применяется из миграций с нуля через `supabase db reset`. Тесты прогоняются на чистой БД в CI.
 
@@ -77,7 +81,7 @@
 │                       └── core/*                        │
 │                                                         │
 └─────────────────────────┬───────────────────────────────┘
-                          │ HTTPS (anon key)
+                          │ HTTPS (publishable key)
                           ▼
 ┌─────────────────────────────────────────────────────────┐
 │                  Supabase (backend)                     │
@@ -87,7 +91,8 @@
 │     │     └── PostgreSQL                                │
 │     │           ├── tables + RLS                        │
 │     │           ├── RPC (cast_vote, admin_*, publish_*) │
-│     │           ├── views (public_vote_results)         │
+│     │           ├── views (public_vote_results,         │
+│     │           │           season_ceremony)            │
 │     │           └── triggers                            │
 │     ├── Auth (GoTrue)                                   │
 │     ├── Storage (S3)                                    │
@@ -105,12 +110,16 @@
 
 ### Frontend
 
-- `assets/js/app.js` — composition root: загрузка конфигурации, инициализация сессии, роутинг.
-- `assets/js/core/` — инфраструктура: конфиг, роутер, сессия, DOM-хелперы, ошибки, форматирование.
+- `assets/js/app.js` — composition root: загрузка конфигурации и сезона, инициализация auth-виджета, `getMyVotes()` перед рендером, монтирование страницы.
+- `assets/js/core/` — инфраструктура: `data.js` (JSON fallback), `navigation.js` (меню, hashchange).
 - `assets/js/services/` — доступ к backend. **Единственное место, где живут `supabase.from(...)` и `supabase.rpc(...)`.**
-- `assets/js/features/` — пользовательские сценарии: голосование, авторизация, профиль, админка.
-- `assets/js/pages/` — route-level композиция: собрать фичи, смонтировать layout, вернуть `unmount`.
-- `assets/js/shared/` — переиспользуемые UI-компоненты (кнопка, модалка, тост) и layout'ы.
+  - `supabase.js` — клиент, `isSupabaseConfigured`.
+  - `season-repository.js` — `getActiveSeason()`, `getSeasonByYear()`; JSON fallback при пустом `config.js`.
+  - `vote-service.js` — `castVote()`, `getMyVotes()`, `signOut()`, `signInWithProvider()`.
+  - `admin-repository.js` — create-операции для будущей админки (пока не используется).
+- `assets/js/features/` — пользовательские сценарии: `nomination-list.js`, `voting.js`, `auth/auth-widget.js`.
+- `assets/js/pages/` — route-level композиция: `pages.js` — HTML главной.
+- `assets/js/shared/` — зарезервировано под переиспользуемые UI-компоненты; пока не используется.
 
 ### Backend
 
@@ -118,7 +127,7 @@
 - **RLS** — построчная защита данных на уровне БД.
 - **RPC-функции** — атомарные операции: голосование, публикация результатов, административные действия.
 - **Триггеры** — инварианты: запрет смены роли, запрет удаления сущностей с голосами, автосоздание профиля при регистрации.
-- **View** — публичные агрегаты с `security_barrier`.
+- **View** — публичные агрегаты с `security_barrier` (`public_vote_results`) и церемония сезона одним JSONB (`season_ceremony`).
 - **Auth (GoTrue)** — идентификация пользователя и staff.
 - **Storage** — изображения: аватарки, баннеры, галереи.
 - **Edge Functions** — появятся для интеграций: Telegram OIDC, CAPTCHA, rate limiting, экспорт.
@@ -137,19 +146,16 @@
 ```
 
 app.js  ──►  pages/*──►  features/*  ──►  services/*──►  core/*
-                                              │
-                                              └──►  core/*
 
 ```
 
-- `core/*` не импортирует ничего из `features/`, `pages/`, `services/`, `shared/`.
-- `services/*` импортирует `core/*` (ошибки, конфиг).
-- `features/*` импортирует `services/*`, `core/*`, `shared/*`.
-- `pages/*` импортирует `features/*`, `shared/*`, `core/*`.
-- `app.js` импортирует `pages/*`, `core/router.js`, `core/session.js`.
-- `shared/*` импортирует `core/dom.js`, `core/errors.js`. **Не** импортирует `services/`.
+- `core/*` не импортирует ничего из `features/`, `pages/`, `services/`.
+- `services/*` импортирует `core/*` (например, `data.js` в `season-repository.js`) и `services/supabase.js`.
+- `features/*` импортирует `services/*` (например, `vote-service.js` в `voting.js`, `supabase.js` в `auth-widget.js`).
+- `pages/*` — чистые функции рендеринга HTML, без runtime-импортов.
+- `app.js` импортирует `core/*`, `pages/*`, `services/*`, `features/*` (часть — динамически через `await import(...)`).
 
-Если `core/dom.js` импортирует `vote-repository.js` — что-то пошло не так.
+Если `core/data.js` импортирует `vote-service.js` — что-то пошло не так.
 
 ---
 
@@ -159,16 +165,16 @@ app.js  ──►  pages/*──►  features/*  ──►  services/*──► 
 profiles ──── N votes
                 │
 seasons 1 ─── N categories 1 ─── N nominees N ─── 1 fursonas
-                                       │               │
-                                       │               ├── N social_links
-                                       │               └── N gallery_items
-                                       │
-                                       └── N votes
+  │                                    │               │
+  │ (venue_*, ceremony_*)             │               ├── N social_links
+  │                                    │               └── N gallery_items
+  │                                    │
+  └── N votes                          └── N votes
 ```
 
 - `profiles` — аккаунт пользователя (1:1 с `auth.users`), содержит роль.
-- `seasons` — год премии, статус, окно голосования.
-- `categories` — номинации внутри сезона.
+- `seasons` — год премии, статус, окно голосования, venue-поля (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`) и `results_published_at`.
+- `categories` — номинации внутри сезона, включая `banner_url` и `is_active`.
 - `fursonas` — постоянный профиль участника (может участвовать в нескольких сезонах).
 - `nominees` — участие fursona в категории сезона; связующая сущность.
 - `votes` — голос пользователя за номинанта в категории сезона.
@@ -181,6 +187,7 @@ seasons 1 ─── N categories 1 ─── N nominees N ─── 1 fursonas
 - `nominees (season_id, category_id, fursona_id) UNIQUE` — один fursona не может быть дважды в одной категории сезона.
 - `nominees (id, season_id, category_id) UNIQUE` — составной FK для `votes`.
 - `votes.nominee_fk (nominee_id, season_id, category_id)` → `nominees(id, season_id, category_id)` — нельзя проголосовать за номинанта из другой категории или сезона.
+- `seasons` — `voting_ends_at > voting_starts_at` и `ceremony_ends_at > ceremony_starts_at`, если оба заданы; форматы URL и country code (ISO 3166-1 alpha-2, uppercase).
 
 ---
 
@@ -206,6 +213,8 @@ seasons 1 ─── N categories 1 ─── N nominees N ─── 1 fursonas
 | Категория неактивна или из другого сезона | `22023` | `Category is not active in this season` |
 | Номинант не одобрен или из другой категории | `22023` | `Nominee is not available in this category` |
 | Повторный голос | `23505` | `You have already voted in this category` |
+
+> **Anon и `cast_vote`:** в миграции стоит `revoke all ... from anon`. PostgREST возвращает `permission denied for function cast_vote` (401) **до** входа в функцию — до `raise exception 'Authentication required'` дело не доходит. Frontend (`mapVoteError` в `voting.js`) распознаёт `permission denied` и `Could not find the function` и показывает «Войдите, чтобы проголосовать.». Не возвращай `grant execute ... to anon` без причины — это откроет голосование без логина.
 
 ### Видимость результатов
 
@@ -313,13 +322,12 @@ furwards/
 │   ├── images/
 │   └── js/
 │       ├── app.js                 # composition root
-│       ├── core/                  # инфраструктура
-│       ├── pages/                 # route-level композиция
-│       ├── features/              # пользовательские сценарии
-│       ├── services/              # доступ к Supabase
-│       └── shared/                # UI-компоненты, layout'ы
+│       ├── core/                  # data.js, navigation.js
+│       ├── pages/                 # pages.js — HTML главной
+│       ├── features/              # nomination-list.js, voting.js, auth/auth-widget.js
+│       └── services/              # supabase.js, season-repository.js, vote-service.js, admin-repository.js
 │
-├── data/                          # JSON fallback для demo
+├── data/                          # JSON fallback (при пустом config.js)
 │   ├── site.json
 │   └── years/
 │       └── 2026.json
@@ -328,8 +336,7 @@ furwards/
 │   ├── ARCHITECTURE.md            # этот файл
 │   ├── BACKEND_IMPLEMENTATION.md  # решения по backend
 │   ├── CONTENT_GUIDE.md
-│   ├── DATABASE.md
-│   └── DEMO.md
+│   └── DATABASE.md
 │
 ├── supabase/
 │   ├── config.toml
@@ -340,6 +347,7 @@ furwards/
 │       └── database/              # pgTAP-тесты
 │
 ├── Dockerfile                     # Nginx-образ frontend
+├── nginx.conf                     # Cache-Control: no-store для .js/.css/.html (локально)
 ├── compose.yaml                   # локальный frontend
 ├── Makefile                       # make up / down / frontend / backend / db-reset
 ├── config.js                      # публичная конфигурация frontend
@@ -396,7 +404,7 @@ supabase/
 | Окружение | Frontend | Backend | БД |
 | --- | --- | --- | --- |
 | Локальная разработка | `make up` → Nginx на `:8080` | `supabase start` → Kong на `:54321` | PostgreSQL на `:54322` |
-| Demo fallback | `python3 -m http.server 8000` | не используется | JSON в `data/` |
+| Fallback (JSON) | `python3 -m http.server 8000` или nginx с пустым `config.js` | не используется | JSON в `data/` |
 | Production | GitHub Pages / Cloudflare Pages | Supabase project | PostgreSQL (managed) |
 
 ### Локальная разработка
@@ -409,15 +417,11 @@ supabase db reset --no-seed
 supabase test db
 ```
 
-### Demo-режим
-
-Если `config.js` пустой или Supabase не запущен, frontend читает JSON из `data/`. Голоса сохраняются в `localStorage`. Это **не** реальное голосование.
-
 ### Production
 
 - Frontend публикуется на GitHub Pages / Cloudflare Pages.
-- Backend — Supabase project.
-- Миграции — `supabase db push`.
+- Backend — Supabase project. Рекомендуется **два** проекта: staging и prod.
+- Миграции — `supabase db push` (сначала на staging, потом на prod).
 - Секреты — GitHub Actions Secrets и Supabase Secrets.
 
 ---
@@ -440,10 +444,11 @@ supabase test db
 - ES Modules и `import`/`export`. Никаких сборщиков без явной необходимости.
 - Бизнес-логика — **только** в SQL (миграции + RPC + RLS). Frontend не содержит правил голосования.
 - Доступ к Supabase — **только** в `assets/js/services/`. Не вызывай `supabase.from(...)` из `features/` или `pages/`.
+- Состояние голосов — в БД, не в `localStorage`. `myVotes` приходит из `getMyVotes()` и передаётся в `initNominationList` / `initVoting`. Запись — только `castVote()` (RPC).
 - UI может прятать кнопки для `voter`, но защита — только в RLS и RPC.
-- Пользовательские данные экранируются перед вставкой в HTML. `innerHTML` с непроверенными данными — блокер.
+- Пользовательские данные экранируются перед вставкой в HTML (`escapeHtml`). `innerHTML` с непроверенными данными — блокер.
 - Используй стабильные ID и slug. Не связывай данные по отображаемым названиям.
-- Не добавляй секреты в `config.js` и frontend-код.
+- Не добавляй секреты в `config.js` и frontend-код. Допустим только `sb_publishable_...` (бывший `anon`); `sb_secret_...` (бывший `service_role`) — никогда.
 
 ### Backend
 
@@ -451,7 +456,7 @@ supabase test db
 - Новая таблица → RLS → тесты.
 - Новая RPC → `revoke ... from anon`, `grant ... to authenticated` → тесты.
 - Не переписывай уже применённые миграции — пиши новую.
-- Не используй `service_role` key в frontend.
+- Не используй `sb_secret_...` / `service_role` key в frontend.
 - `admin_audit_log` — для административных действий. Каждая `admin_*` RPC должна писать туда запись.
 
 ### Тесты
@@ -466,17 +471,20 @@ supabase test db
 
 ## 15. Что меняется при добавлении фич
 
-| Задача | Frontend | Backend |
-| --- | --- | --- |
-| Авторизация (Discord) | `services/auth-repository.js` → `features/auth/` → `pages/login.js` | Настройка Supabase Auth в Dashboard |
-| Авторизация (Telegram) | `services/auth-repository.js` | Edge Function `functions/telegram-oidc/` |
-| Профиль fursona | `pages/profile.js` → `features/profile/` | Ничего (схема уже есть) |
-| Админ-панель: сезоны | `features/admin/seasons/` | `admin_create_season`, `admin_update_season` RPC + `admin_audit_log` |
-| Админ-панель: номинанты | `features/admin/nominees/` | `admin_add_nominee`, `admin_approve_nominee` RPC |
-| Загрузка медиа | `features/admin/media/` + `services/media-repository.js` | Storage bucket `furwards-media` (уже есть) |
-| Публикация результатов | `features/admin/results/` | `publish_season_results()` (уже есть) |
-| Live-статистика | `features/admin/results/results-live.js` | `admin_vote_results()` (уже есть) |
-| CAPTCHA | `features/voting/voting.js` — вызов Edge Function перед `cast_vote` | Edge Function `functions/verify-captcha/` |
-| Rate limiting | — | Edge Function или Cloudflare Worker |
-| Публичные результаты | `pages/results.js` | `public_vote_results` (уже есть) |
-| Экспорт CSV | `features/admin/results/results-export.js` | Edge Function `functions/export-results/` |
+| Задача | Frontend | Backend | Статус |
+| --- | --- | --- | --- |
+| Авторизация (email/password) | `features/auth/auth-widget.js`, `services/supabase.js` | Supabase Auth (email provider) | ✅ готово |
+| Голосование | `features/voting.js`, `services/vote-service.js` | `cast_vote()`, `votes` RLS | ✅ готово |
+| Чтение сезона | `services/season-repository.js` | RLS на `seasons`/`categories`/`nominees` | ✅ готово |
+| Публичные результаты | `pages/results.js`, `services/results-repository.js` | `public_vote_results` (уже есть) | **следующий приоритет** |
+| Авторизация (Discord) | `features/auth/` — `signInWithOAuth({ provider: "discord" })` | Supabase Auth + Discord provider | в планах |
+| Авторизация (Telegram) | `features/auth/` | Edge Function `functions/telegram-oidc/` | в планах |
+| Профиль fursona | `pages/profile.js` → `features/profile/` | схема уже есть | в планах |
+| Админ-панель: сезоны | `features/admin/seasons/` | `admin_create_season`, `admin_update_season` RPC + `admin_audit_log` | в планах |
+| Админ-панель: номинанты | `features/admin/nominees/` | `admin_add_nominee`, `admin_approve_nominee` RPC | в планах |
+| Загрузка медиа | `features/admin/media/`, `services/media-repository.js` | Storage bucket `furwards-media` (уже есть) | в планах |
+| Публикация результатов | `features/admin/results/` | `publish_season_results()` (уже есть) | в планах |
+| Live-статистика | `features/admin/results/results-live.js` | `admin_vote_results()` (уже есть) | в планах |
+| CAPTCHA | `features/voting/voting.js` — вызов Edge Function перед `cast_vote` | Edge Function `functions/verify-captcha/` | в планах |
+| Rate limiting | — | Edge Function или Cloudflare Worker | в планах |
+| Экспорт CSV | `features/admin/results/results-export.js` | Edge Function `functions/export-results/` | в планах |

@@ -1,13 +1,13 @@
-# 🦊 Furwards · CLAY AWARDS
+# 🦊 Furwards
 
-[![Database tests](https://github.com/maxgog/furwards/actions/workflows/db-tests.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/db-tests.yml)
+[![Database tests](https://github.com/maxgog/furawards/actions/workflows/db-tests.yml/badge.svg)](https://github.com/maxgog/furawards/actions/workflows/db-tests.yml)
 [![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![Vanilla JS](https://img.shields.io/badge/frontend-Vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > Платформа для ежегодной премии сообщества: номинации, участники, серверное голосование с правилом «один неизменяемый голос», административная панель и публичные результаты.
 
-CLAY AWARDS — это Furwards. Проект вырос из одностраничного демо в полноценную платформу: схема PostgreSQL, RLS-политики, серверные RPC, файловое хранилище, набор pgTAP-тестов и CI. Публичный frontend пока работает в demo-режиме (голоса в `localStorage`), переключение на реальный backend — следующая итерация.
+CLAY AWARDS — это Furwards. Проект вырос из одностраничного демо в полноценную платформу: схема PostgreSQL, RLS-политики, серверные RPC, файловое хранилище, набор pgTAP-тестов и CI. Frontend подключён к Supabase: сезон, категории и номинанты читаются из БД, авторизация через Supabase Auth, голос уходит через RPC `cast_vote`. JSON в `data/` остаётся как fallback, если `config.js` пустой.
 
 ---
 
@@ -52,14 +52,20 @@ CLAY AWARDS — это Furwards. Проект вырос из одностран
 ### ✅ Готово
 
 - [x] Статический адаптивный frontend на HTML/CSS/Vanilla JS.
-- [x] Загрузка контента из JSON (`data/site.json`, `data/years/2026.json`) — demo fallback.
+- [x] Чтение сезона, категорий и номинантов из Supabase (`services/season-repository.js`).
+- [x] JSON fallback (`data/site.json`, `data/years/2026.json`) — если `config.js` пустой.
+- [x] Авторизация через Supabase Auth: email + password (`features/auth/auth-widget.js`).
+- [x] Голосование через RPC `cast_vote` (`features/voting.js`, `services/vote-service.js`).
+- [x] Маппинг ошибок `cast_vote` в понятные сообщения (`mapVoteError`).
+- [x] Загрузка голосов пользователя через `getMyVotes()` (RLS: аноним видит `{}`).
 - [x] Схема PostgreSQL: `seasons`, `categories`, `fursonas`, `social_links`, `gallery_items`, `nominees`, `votes`, `profiles`, `admin_audit_log`.
 - [x] RLS-политики для всех таблиц с пользовательскими данными.
 - [x] RPC `cast_vote` — атомарная проверка сезона/категории/номинанта + запись голоса.
 - [x] RPC `admin_vote_results` — live-статистика только для администратора.
 - [x] RPC `publish_season_results` — публикация результатов одной операцией.
 - [x] View `public_vote_results` — публичные агрегаты только после публикации.
-- [x] Триггеры `protect_profile_role`, `prevent_delete_with_votes`, `handle_new_user`.
+- [x] View `season_ceremony` — церемония сезона одним JSONB-объектом.
+- [x] Триггеры `protect_profile_role`, `prevent_delete_with_votes`, `handle_new_user`, `set_updated_at`.
 - [x] Bucket `furwards-media` с upload/update/delete только для staff.
 - [x] pgTAP-тесты: 6 файлов, 42 теста, покрывают схему, RLS, голосование, публикацию, удаление.
 - [x] GitHub Actions workflow для прогона тестов на изменениях в `supabase/**`.
@@ -67,12 +73,12 @@ CLAY AWARDS — это Furwards. Проект вырос из одностран
 
 ### 🚧 В работе / запланировано
 
-- [ ] Переключение голосования с `localStorage` на `cast_vote`.
-- [ ] Модульная авторизация через Supabase Auth (Discord → Telegram через OIDC).
-- [ ] Административная панель: сезоны, категории, номинанты, fursonas.
+- [ ] Публичная страница результатов (`public_vote_results`, после `publish_season_results`). **Следующий приоритет.**
+- [ ] Административная панель: сезоны, категории, номинанты, fursonas, публикация.
 - [ ] UI загрузки медиа в Supabase Storage.
 - [ ] Страница профиля fursona.
-- [ ] Публичная страница результатов после `results_published_at`.
+- [ ] Discord OAuth вместо email/password (для продакшена).
+- [ ] Telegram OIDC через Edge Function.
 - [ ] CAPTCHA (Turnstile / hCaptcha) и rate limiting перед `cast_vote`.
 - [ ] Административные RPC (`admin_create_*`) с записью в `admin_audit_log`.
 
@@ -89,9 +95,9 @@ CLAY AWARDS — это Furwards. Проект вырос из одностран
 | Публикация frontend | GitHub Pages / Cloudflare Pages |
 | Backend | Supabase (managed) |
 | База данных | PostgreSQL 17 |
-| Auth | Supabase Auth (OAuth + email) |
+| Auth | Supabase Auth (email/password; Discord OAuth — в планах) |
 | Медиа | Supabase Storage (`furwards-media`) |
-| Data access | `@supabase/supabase-js` v2 |
+| Data access | `@supabase/supabase-js` v2 (ESM через jsDelivr) |
 | Тесты БД | pgTAP через Supabase CLI (`supabase test db`) |
 | CI | GitHub Actions |
 
@@ -149,8 +155,8 @@ CLAY AWARDS — это Furwards. Проект вырос из одностран
 ### 1. Клонировать репозиторий
 
 ```bash
-git clone https://github.com/<owner>/<repo>.git
-cd <repo>
+git clone https://github.com/maxgog/furawards.git
+cd furawards
 ```
 
 ### 2. Поднять локальный стек
@@ -166,16 +172,36 @@ make up
 
 Первый запуск занимает 2–5 минут — скачиваются образы `supabase/*`.
 
-### 3. Открыть в браузере
+### 3. Заполнить `config.js`
+
+```bash
+supabase status
+```
+
+Скопируй `Project URL` и `Publishable` key (в новых версиях CLI — `sb_publishable_...`, это бывший `anon`) в `config.js`:
+
+```js
+window.FURWARDS_CONFIG = {
+  supabaseUrl: "http://127.0.0.1:54321",
+  supabaseAnonKey: "sb_publishable_...",
+  authProvider: "email"
+};
+```
+
+> **Не путай:** `Secret` (`sb_secret_...`, бывший `service_role`) — только для серверных скриптов. В `config.js` ему не место.
+
+### 4. Открыть в браузере
 
 | Сервис | URL |
 | --- | --- |
-| Сайт | <http://127.0.0.1:8080> |
+| Сайт | <http://localhost:8080> |
 | Supabase API | <http://127.0.0.1:54321> |
 | Supabase Studio | <http://127.0.0.1:54323> |
 | Mailpit (тестовый SMTP) | <http://127.0.0.1:54324> |
 
-### 4. Остановить
+> **Важно:** открывай именно `http://localhost:8080` или `http://127.0.0.1:8080` — **не** `file://`. Иначе браузер заблокирует `fetch` и ES Modules. Для Auth redirect URL в `config.toml` прописан `http://127.0.0.1:8080`; `localhost:8080` добавлен в `additional_redirect_urls`.
+
+### 5. Остановить
 
 ```bash
 make down
@@ -191,8 +217,9 @@ make db-reset    # пересобрать локальную БД по мигр�
 
 ### ⚠️ Важно
 
-- Не открывай `index.html` через `file://` — браузер заблокирует `fetch` и ES Modules. Нужен HTTP-сервер (Nginx или `python3 -m http.server`).
+- Не открывай `index.html` через `file://` — браузер заблокирует `fetch` и ES Modules.
 - Файлы `assets/`, `data/`, `index.html`, `config.js` примонтированы в контейнер read-only. Правки появляются без пересборки — достаточно обновить страницу.
+- В локальной разработке Nginx отдаёт `.js/.css/.html` с `Cache-Control: no-store`, иначе браузер кэширует и правки не видны. Если этого ещё нет — добавь `nginx.conf` (см. `Dockerfile`) или жми **Cmd+Shift+R** после каждой правки.
 
 ---
 
@@ -251,7 +278,7 @@ supabase test db -- supabase/tests/database/03_cast_vote.test.sql
 3. Branch: `main`, folder: `/ (root)`.
 4. Сохрани. Сайт будет доступен через 1–2 минуты.
 
-Проект использует относительные пути (`./assets`, `./data`), поэтому подходит и для project site (`<owner>.github.io/<repo>/`).
+Проект использует относительные пути (`./assets`, `./data`), поэтому подходит и для project site (`maxgog.github.io/furawards/`).
 
 ### Frontend — Cloudflare Pages (альтернатива)
 
@@ -260,6 +287,8 @@ supabase test db -- supabase/tests/database/03_cast_vote.test.sql
 - Root directory: `/`.
 
 ### Backend — Supabase project
+
+**Рекомендация:** для staging и production используй **два разных** проекта Supabase. Миграции сначала на staging, тесты, потом прод.
 
 1. Создай проект в [Supabase Dashboard](https://supabase.com/dashboard).
 2. Привяжи локальный репозиторий:
@@ -274,20 +303,20 @@ supabase link --project-ref <your-project-ref>
 supabase db push
 ```
 
-1. В `config.js` укажи Project URL и anon/publishable key.
+1. В `config.js` укажи Project URL и **publishable** key (`sb_publishable_...`).
 2. В **Authentication → URL Configuration** добавь:
-   - `https://<owner>.github.io/<repo>/` (или твой домен)
-   - `http://127.0.0.1:8080` (для локальной разработки)
+   - `https://maxgog.github.io/furawards/` (или твой домен)
+   - `http://localhost:8080` (для локальной разработки)
 3. Назначь администратора по инструкции в [docs/DATABASE.md](docs/DATABASE.md).
 
 ### ⚠️ Никогда не коммить
 
-- `service_role` key;
+- `Secret` key (`sb_secret_...`, бывший `service_role`);
 - database password;
 - OAuth client secrets (Discord, Telegram, GitHub);
 - `.env`, `supabase/.env`, `supabase/.temp/`.
 
-`config.js` содержит **только** публичные параметры: Project URL и anon/publishable key. Всё остальное — через переменные окружения в GitHub Actions / Supabase secrets.
+`config.js` содержит **только** публичные параметры: Project URL и publishable key. Всё остальное — через переменные окружения в GitHub Actions / Supabase secrets. Публичный `sb_publishable_...` в `config.js` **можно** коммитить — он и так уходит в браузер, защита — в RLS.
 
 ---
 
@@ -317,6 +346,8 @@ supabase/
 
 ### Ключевые объекты
 
+| Объект | Назначение |
+| --- | --- |
 | `cast_vote(uuid, uuid, uuid)` | Единственный путь записи голоса |
 | `admin_vote_results(uuid)` | Live-статистика для администратора |
 | `publish_season_results(uuid)` | Публикация результатов сезона |
@@ -355,6 +386,7 @@ supabase/
 - **Голос неизменяемый.** После успешной записи изменить или отозвать его нельзя. Повторная попытка отклоняется с `23505`.
 - **Единственный путь записи — RPC `cast_vote`.** Прямой `INSERT/UPDATE/DELETE` в `votes` из браузера запрещён RLS.
 - **Проверки на сервере:** сезон в статусе `voting`, `now()` внутри `[voting_starts_at, voting_ends_at)`, категория активна, номинант одобрен.
+- **Аноним `cast_vote` вызвать не может** — в миграции стоит `revoke all from anon`. PostgREST возвращает `permission denied for function cast_vote` (401). Frontend маппит это в «Войдите, чтобы проголосовать.».
 
 ### Видимость результатов
 
@@ -378,14 +410,16 @@ supabase/
 ```js
 window.FURWARDS_CONFIG = {
   supabaseUrl: "http://127.0.0.1:54321",
-  supabaseAnonKey: "<anon key из supabase status>",
-  authProvider: "discord"
+  supabaseAnonKey: "sb_publishable_...",
+  authProvider: "email"
 };
 ```
 
 - `supabaseUrl` — Project URL из `supabase status` (локально) или из Supabase Dashboard (прод).
-- `supabaseAnonKey` — публичный anon/publishable key. **Безопасен для браузера**, потому что доступ ограничен RLS.
-- `authProvider` — провайдер для `features/auth`. Пока не используется (авторизация в разработке).
+- `supabaseAnonKey` — публичный **publishable** key (`sb_publishable_...`; в старых версиях CLI он назывался `anon`). **Безопасен для браузера**, потому что доступ ограничен RLS.
+- `authProvider` — `"email"` для локальной разработки. Позже будет `"discord"` (после настройки OAuth-провайдера).
+
+Если `supabaseUrl` или `supabaseAnonKey` пусты — frontend падает на JSON из `data/` (для вёрстки без backend). **Голоса в этом режиме не работают**: `castVote` бросит ошибку.
 
 ### Локальный стек
 
@@ -394,19 +428,19 @@ window.FURWARDS_CONFIG = {
 - `api.port = 54321` — Kong API.
 - `db.port = 54322` — PostgreSQL.
 - `studio.port = 54323` — Studio.
-- `auth.site_url = "http://127.0.0.1:8080"` — допустимый origin для Auth.
-- `auth.additional_redirect_urls` — дополнительные разрешённые redirect URL.
+- `auth.site_url = "http://127.0.0.1:8080"` — основной origin для Auth.
+- `auth.additional_redirect_urls` — дополнительные разрешённые redirect URL (сюда добавлен `http://localhost:8080`).
 
 Если меняешь порт frontend, обнови `site_url` и `additional_redirect_urls`, затем `supabase stop && supabase start`.
 
-### Редактирование demo-контента
+### Fallback-контент
 
-Пока frontend работает в demo-режиме, тексты и категории редактируются в:
+Если `config.js` пустой, тексты и категории читаются из JSON:
 
 - `data/site.json` — бренд, слоган, описание, команда.
 - `data/years/2026.json` — сезон, категории, номинанты.
 
-После переключения на backend эти файлы станут не нужны (останутся как fallback). Подробнее — [docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md).
+Как только `config.js` заполнен, эти файлы **не используются** — данные идут из Supabase. Подробнее — [docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md).
 
 ---
 
@@ -427,12 +461,20 @@ furwards/
 │   ├── images/                    # локальные изображения
 │   └── js/
 │       ├── app.js                 # composition root
-│       ├── core/                  # инфраструктура
+│       ├── core/                  # инфраструктура (data, navigation)
 │       ├── pages/                 # route-level композиция
 │       ├── features/              # пользовательские сценарии
+│       │   ├── auth/
+│       │   │   └── auth-widget.js # email/password, sign in/out
+│       │   ├── nomination-list.js
+│       │   └── voting.js          # castVote + mapVoteError
 │       └── services/              # доступ к Supabase
+│           ├── supabase.js        # клиент
+│           ├── season-repository.js
+│           ├── vote-service.js    # castVote, getMyVotes, signOut
+│           └── admin-repository.js
 │
-├── data/                          # JSON fallback для демо
+├── data/                          # JSON fallback (при пустом config.js)
 │   ├── site.json
 │   └── years/
 │       └── 2026.json
@@ -441,8 +483,7 @@ furwards/
 │   ├── ARCHITECTURE.md
 │   ├── BACKEND_IMPLEMENTATION.md
 │   ├── CONTENT_GUIDE.md
-│   ├── DATABASE.md
-│   └── DEMO.md
+│   └── DATABASE.md
 │
 ├── supabase/
 │   ├── config.toml
@@ -453,6 +494,7 @@ furwards/
 │       └── database/              # pgTAP-тесты
 │
 ├── Dockerfile                     # Nginx-образ frontend
+├── nginx.conf                     # Cache-Control: no-store для .js/.css/.html (локально)
 ├── compose.yaml                   # локальный frontend
 ├── Makefile                       # make up / down / frontend / backend / db-reset
 ├── config.js                      # публичная конфигурация frontend
@@ -461,7 +503,7 @@ furwards/
 ├── CONTRIBUTING.md
 ├── SECURITY.md
 ├── README.md
-└── LICENSE                        # пока не выбран
+└── LICENSE
 ```
 
 Подробнее о слоях и правилах импортов — в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -474,7 +516,6 @@ furwards/
 - [Схема БД и установка Supabase](docs/DATABASE.md) — таблицы, связи, установка, назначение администратора.
 - [Backend: решения и миграции](docs/BACKEND_IMPLEMENTATION.md) — модель голосования, видимость результатов, применение миграций.
 - [Руководство по контенту](docs/CONTENT_GUIDE.md) — как добавлять категории и участников.
-- [Demo-сайт](docs/DEMO.md) — как работает текущий frontend без backend.
 - [История изменений](CHANGELOG.md) — что вошло в каждую версию.
 - [Безопасность](SECURITY.md) — как сообщить об уязвимости.
 - [Участие в разработке](CONTRIBUTING.md) — workflow, конвенции, чек-лист PR.
@@ -499,10 +540,11 @@ furwards/
 - ES Modules и `import`/`export`. Никаких сборщиков без явной необходимости.
 - Бизнес-логика — **только** в SQL (миграции + RPC + RLS). Frontend не содержит правил голосования.
 - Доступ к Supabase — **только** в `assets/js/services/`. Не вызывай `supabase.from(...)` из `features/` или `pages/`.
+- Состояние голосов — в БД, не в `localStorage`. `myVotes` приходит из `getMyVotes()` и передаётся в `initNominationList` / `initVoting`. Запись — только `castVote()` (RPC).
 - Изменения схемы — **только** новой миграцией. Не переписывай уже применённые файлы.
 - Используй стабильные ID и slug; не связывай данные по отображаемым названиям.
 - Проверяй пользовательские данные перед выводом в HTML (экранирование).
-- Не добавляй секреты, `service_role` key, пароли и приватные токены.
+- Не добавляй секреты, `secret` / `service_role` key, пароли и приватные токены.
 - Не загружай чужие арты и аватарки без разрешения правообладателя.
 
 ### Чек-лист PR
@@ -522,10 +564,10 @@ furwards/
 
 ## 🔒 Безопасность
 
-- В браузере допустим **только** anon/publishable key.
-- `service_role`, database password и OAuth secrets **никогда** не попадают в Git.
+- В браузере допустим **только** publishable / anon key (`sb_publishable_...`).
+- `secret` / `service_role` key (`sb_secret_...`), database password и OAuth secrets **никогда** не попадают в Git.
 - Все таблицы с пользовательскими данными имеют проверенные RLS-политики.
-- Запись голосов выполняется через серверный RPC `cast_vote`.
+- Запись голосов выполняется через серверный RPC `cast_vote`. Аноним вызвать его не может (`revoke all from anon`).
 - Административные роли назначаются только доверенным администратором.
 - Не доверяй проверкам, которые существуют только в JavaScript. Настоящая защита — в RLS и RPC.
 - Перед публичным запуском проверь RLS, RPC, Storage policies, OAuth redirect URLs и защиту от автоматизированных запросов.
@@ -548,7 +590,7 @@ furwards/
 
 - **Организатор:** Hoshi_TC — [Telegram](https://t.me/hoshitc)
 - **Разработчик:** Max Upshur — [Telegram](https://t.me/maxupshurlive)
-- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furwards/issues)
-- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furwards/discussions)
+- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furawards/issues)
+- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furawards/discussions)
 
 По вопросам безопасности — приватно, через GitHub profile или Telegram.

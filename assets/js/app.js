@@ -1,4 +1,6 @@
-import { loadActiveSeason, loadSiteConfig } from "./core/data.js";
+import { loadSiteConfig } from "./core/data.js";
+import { getActiveSeason } from "./services/season-repository.js";
+
 import { renderHome } from "./pages/pages.js";
 import { initNavigation } from "./core/navigation.js";
 
@@ -6,7 +8,7 @@ const app = document.querySelector("#app");
 
 async function init() {
   try {
-    const [config, season] = await Promise.all([loadSiteConfig(), loadActiveSeason()]);
+    const [config, season] = await Promise.all([loadSiteConfig(), getActiveSeason()]);
     document.title = `${config.brand} — ${season.year}`;
     document.querySelector("#current-year").textContent = new Date().getFullYear();
     initNavigation();

@@ -181,3 +181,49 @@ export async function adminPublishSeason(seasonId) {
   if (error) throw error;
   return data;
 }
+
+export async function adminOpenVoting(seasonId, durationDays = 7) {
+  requireClient();
+  const { data, error } = await supabase.rpc("admin_open_voting", {
+    p_season_id: seasonId,
+    p_duration_days: durationDays
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function adminCloseVoting(seasonId) {
+  requireClient();
+  const { data, error } = await supabase.rpc("admin_close_voting", {
+    p_season_id: seasonId
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function adminArchiveSeason(seasonId) {
+  requireClient();
+  const { data, error } = await supabase.rpc("admin_archive_season", {
+    p_season_id: seasonId
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function adminUnpublishResults(seasonId) {
+  requireClient();
+  const { data, error } = await supabase.rpc("admin_unpublish_results", {
+    p_season_id: seasonId
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function adminGetFursonaParticipation(fursonaId) {
+  requireClient();
+  const { data, error } = await supabase.rpc("admin_get_fursona_participation", {
+    p_fursona_id: fursonaId
+  });
+  if (error) throw error;
+  return data;
+}

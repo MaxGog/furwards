@@ -71,27 +71,63 @@ function renderShell({ active, content }) {
     </div>`;
 }
 
-export function renderSeasonsList(seasons) {
-    const rows = seasons.map(s => `
+const FILTER_VALUES = ["draft", "nominations", "voting", "completed", "archived"];
+
+function formatVotingWindow(s) {
+  const fmt = iso => iso
+    ? new Date(iso).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })
+    : "?";
+  if (!s.voting_starts_at && !s.voting_ends_at) return "—";
+  return `${fmt(s.voting_starts_at)} — ${fmt(s.voting_ends_at)}`;
+}
+
+export function renderSeasonsList(seasons, filter = "all") {
+  const filtered = filter === "all"
+    ? seasons
+    : seasons.filter(s => s.status === filter);
+
+  const rows = filtered.map(s => `
     <tr>
       <td><a href="#season/${escapeHtml(s.id)}">${escapeHtml(s.title)}</a></td>
       <td>${s.year}</td>
       <td><span class="admin-badge ${s.status === "voting" ? "admin-badge--ok" : "admin-badge--muted"}">${STATUS_LABELS[s.status] ?? s.status}</span></td>
+      <td>${formatVotingWindow(s)}</td>
       <td>${s.categories_count}</td>
       <td>${s.nominees_count}</td>
       <td>${s.results_published_at ? new Date(s.results_published_at).toLocaleDateString() : "—"}</td>
     </tr>`).join("");
 
-    return renderShell({
-        active: "seasons",
-        content: `
+  const filtersHtml = [
+    { value: "all", label: "Все", count: seasons.length },
+    ...FILTER_VALUES.map(v => ({
+      value: v,
+      label: STATUS_LABELS[v],
+      count: seasons.filter(s => s.status === v).length
+    })).filter(f => f.count > 0)
+  ].map(f => {
+    const href = f.value === "all" ? "#seasons" : `#seasons/${f.value}`;
+    const active = filter === f.value;
+    return `<a class="admin-filter${active ? " active" : ""}" href="${href}">${f.label} (${f.count})</a>`;
+  }).join("");
+
+  return renderShell({
+    active: "seasons",
+    content: `
       <h1>Сезоны</h1>
-      ${seasons.length
-                ? `<table class="admin-table">
-            <thead><tr><th>Название</th><th>Год</th><th>Статус</th><th>Категорий</th><th>Номинантов</th><th>Публикация</th></tr></thead>
+      <div class="admin-filters">${filtersHtml}</div>
+
+      ${filtered.length
+        ? `<table class="admin-table">
+            <thead>
+              <tr>
+                <th>Название</th><th>Год</th><th>Статус</th>
+                <th>Голосование</th><th>Категорий</th><th>Номинантов</th>
+                <th>Публикация</th>
+              </tr>
+            </thead>
             <tbody>${rows}</tbody>
           </table>`
-                : `<p class="admin-muted">Сезонов пока нет.</p>`}
+        : `<p class="admin-muted">Сезонов с этим статусом нет.</p>`}
 
       <h2>Создать сезон</h2>
       <form data-action="create-season" class="admin-form">
@@ -103,7 +139,7 @@ export function renderSeasonsList(seasons) {
         <label>Описание <textarea name="description"></textarea></label>
         <div class="admin-actions"><button type="submit" class="admin-btn">Создать</button></div>
       </form>`
-    });
+  });
 }
 
 function isoToLocalInput(iso) {
@@ -121,9 +157,9 @@ function renderFursonaOptions(fursonas) {
 }
 
 function renderNomineeRow(n) {
-    return `
+  return `
     <li class="admin-nominee">
-      <span>${escapeHtml(n.fursona.display_name)}</span>
+      <span><a href="#fursona/${escapeHtml(n.fursona.id)}" title="Открыть фурсону">${escapeHtml(n.fursona.display_name)}</a></span>
       <span class="admin-badge ${n.is_approved ? "admin-badge--ok" : "admin-badge--warn"}">${n.is_approved ? "одобрен" : "ожидает"}</span>
       <button data-action="toggle-nominee" data-nominee-id="${escapeHtml(n.id)}" data-approved="${n.is_approved}">
         ${n.is_approved ? "Снять" : "Одобрить"}
@@ -167,14 +203,30 @@ function renderCategoryBlock(category, fursonaOptions) {
 }
 
 export function renderSeasonDetail(season, fursonas) {
-    const categories = season.categories || [];
-    const fursonaOptions = renderFursonaOptions(fursonas);
+  const categories = season.categories || [];
+  const fursonaOptions = renderFursonaOptions(fursonas);
 
-    return renderShell({
-        active: "seasons",
-        content: `
+  const isVoting = season.status === "voting";
+  const canOpenVoting = season.status !== "archived";
+  const canCloseVoting = isVoting;
+  const canArchive = season.status === "voting" || season.status === "completed";
+  const canUnpublish = Boolean(season.results_published_at);
+
+  const statusBadge = `<span class="admin-badge ${isVoting ? "admin-badge--ok" : "admin-badge--muted"}">${STATUS_LABELS[season.status] ?? season.status}</span>`;
+
+  return renderShell({
+    active: "seasons",
+    content: `
       <div class="admin-crumbs"><a href="#seasons">Сезоны</a> / ${escapeHtml(season.title)}</div>
       <h1>${escapeHtml(season.title)}</h1>
+
+      <div class="admin-quick-actions">
+        <span class="admin-muted">Статус:</span>${statusBadge}
+        ${canOpenVoting ? `<button class="admin-btn" data-action="open-voting" data-season-id="${escapeHtml(season.id)}">${isVoting ? "Переоткрыть голосование" : "Открыть голосование"}</button>` : ""}
+        ${canCloseVoting ? `<button class="admin-btn admin-btn--ghost" data-action="close-voting" data-season-id="${escapeHtml(season.id)}">Закрыть голосование</button>` : ""}
+        ${canArchive ? `<button class="admin-btn admin-btn--ghost" data-action="archive-season" data-season-id="${escapeHtml(season.id)}">В архив</button>` : ""}
+        ${canUnpublish ? `<button class="admin-btn admin-btn--ghost" data-action="unpublish-season" data-season-id="${escapeHtml(season.id)}">Снять публикацию</button>` : ""}
+      </div>
 
       <form data-action="update-season" data-season-id="${escapeHtml(season.id)}" class="admin-form">
         <div class="admin-row">
@@ -182,8 +234,8 @@ export function renderSeasonDetail(season, fursonas) {
           <label>Статус
             <select name="status" required>
               ${Object.entries(STATUS_LABELS).map(([k, v]) =>
-            `<option value="${k}" ${season.status === k ? "selected" : ""}>${v}</option>`
-        ).join("")}
+      `<option value="${k}" ${season.status === k ? "selected" : ""}>${v}</option>`
+    ).join("")}
             </select>
           </label>
         </div>
@@ -223,8 +275,8 @@ export function renderSeasonDetail(season, fursonas) {
 
       <h2>Категории (${categories.length})</h2>
       ${categories.length
-                ? categories.map(c => renderCategoryBlock(c, fursonaOptions)).join("")
-                : `<p class="admin-muted">Категорий пока нет.</p>`}
+        ? categories.map(c => renderCategoryBlock(c, fursonaOptions)).join("")
+        : `<p class="admin-muted">Категорий пока нет.</p>`}
 
       <h2>Создать категорию</h2>
       <form data-action="create-category" data-season-id="${escapeHtml(season.id)}" class="admin-form">
@@ -240,27 +292,27 @@ export function renderSeasonDetail(season, fursonas) {
         <label>Баннер URL <input name="banner_url" placeholder="https://..."></label>
         <div class="admin-actions"><button type="submit" class="admin-btn">Создать</button></div>
       </form>`
-    });
+  });
 }
 
 export function renderFursonasList(fursonas) {
-    const rows = fursonas.map(f => `
+  const rows = fursonas.map(f => `
     <tr>
-      <td>${escapeHtml(f.display_name)}</td>
+      <td><a href="#fursona/${escapeHtml(f.id)}">${escapeHtml(f.display_name)}</a></td>
       <td>${escapeHtml(f.slug)}</td>
       <td>${escapeHtml(f.owner_name ?? "—")}</td>
     </tr>`).join("");
 
-    return renderShell({
-        active: "fursonas",
-        content: `
+  return renderShell({
+    active: "fursonas",
+    content: `
       <h1>Фурсоны</h1>
       ${fursonas.length
-                ? `<table class="admin-table">
+        ? `<table class="admin-table">
             <thead><tr><th>Имя</th><th>Slug</th><th>Владелец</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>`
-                : `<p class="admin-muted">Фурсон пока нет.</p>`}
+        : `<p class="admin-muted">Фурсон пока нет.</p>`}
 
       <h2>Создать фурсону</h2>
       <form data-action="create-fursona" class="admin-form">
@@ -277,19 +329,62 @@ export function renderFursonasList(fursonas) {
         <label>Профиль URL <input name="profile_url" placeholder="https://..."></label>
         <div class="admin-actions"><button type="submit" class="admin-btn">Создать</button></div>
       </form>`
-    });
+  });
+}
+
+export function renderFursonaDetail(fursona, participations) {
+  const rows = participations.map(p => `
+    <tr>
+      <td>
+        <a href="#season/${escapeHtml(p.season_id)}">${escapeHtml(p.season_title)}</a>
+        <span class="admin-muted"> · ${p.season_year}</span>
+        <span class="admin-badge ${p.season_status === "voting" ? "admin-badge--ok" : "admin-badge--muted"}">${STATUS_LABELS[p.season_status] ?? p.season_status}</span>
+      </td>
+      <td>
+        ${escapeHtml(p.category_title)}
+        ${p.category_is_active ? "" : `<span class="admin-badge admin-badge--muted">скрыта</span>`}
+      </td>
+      <td>
+        <span class="admin-badge ${p.is_approved ? "admin-badge--ok" : "admin-badge--warn"}">${p.is_approved ? "одобрен" : "ожидает"}</span>
+      </td>
+      <td>${p.vote_count}</td>
+    </tr>`).join("");
+
+  return renderShell({
+    active: "fursonas",
+    content: `
+      <div class="admin-crumbs"><a href="#fursonas">Фурсоны</a> / ${escapeHtml(fursona.display_name)}</div>
+      <h1>${escapeHtml(fursona.display_name)}</h1>
+      <p class="admin-muted">
+        Slug: <code>${escapeHtml(fursona.slug)}</code>
+        ${fursona.owner_name ? ` · Владелец: ${escapeHtml(fursona.owner_name)}` : ""}
+      </p>
+
+      <h2>Участия в номинациях (${participations.length})</h2>
+      ${participations.length
+        ? `<table class="admin-table">
+            <thead>
+              <tr>
+                <th>Сезон</th>
+                <th>Категория</th>
+                <th>Номинант</th>
+                <th>Голосов</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>`
+        : `<p class="admin-muted">Эта фурсона пока не участвует ни в одной номинации.</p>`}
+    `
+  });
 }
 
 export function renderPublish(season, results) {
-    // Группируем результаты по категориям
     const byCategory = new Map();
     for (const r of results) {
         if (!byCategory.has(r.category_id)) byCategory.set(r.category_id, []);
         byCategory.get(r.category_id).push(r);
     }
 
-    // Для отображения имени номинанта — нужен season.categories. Если в сезоне
-    // нет категорий (пусто) — просто показываем uuid.
     const nomineeName = (nomineeId) => {
         for (const c of season.categories || []) {
             for (const n of c.nominees || []) {

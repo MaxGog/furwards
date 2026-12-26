@@ -601,6 +601,70 @@
 }
 
 /* ============================================================ */
+/* Filter chips (seasons list)                                   */
+/* ============================================================ */
+
+.admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 18px;
+}
+
+.admin-filter {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: none;
+    transition: border-color .15s, color .15s, background .15s;
+    white-space: nowrap;
+}
+
+.admin-filter:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.admin-filter.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-on);
+    font-weight: 700;
+}
+
+/* ============================================================ */
+/* Quick actions (season detail)                                 */
+/* ============================================================ */
+
+.admin-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 20px;
+    padding: 14px 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.admin-quick-actions .admin-muted {
+    margin-right: 4px;
+}
+
+.admin-quick-actions .admin-badge {
+    margin-right: 8px;
+}
+
+.admin-quick-actions .admin-btn {
+    padding: 7px 14px;
+    font-size: 12px;
+}
+
+/* ============================================================ */
 /* Reduced motion                                                */
 /* ============================================================ */
 

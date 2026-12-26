@@ -5,11 +5,14 @@ import {
     adminCreateCategory, adminUpdateCategory,
     adminAddNominee, adminSetNomineeApproved, adminDeleteNominee,
     adminCreateFursona,
-    adminVoteResults, adminPublishSeason
+    adminVoteResults, adminPublishSeason,
+    adminOpenVoting, adminCloseVoting, adminArchiveSeason, adminUnpublishResults,
+    adminGetFursonaParticipation
 } from "../../services/admin-repository.js";
 import {
     renderLogin, renderNoAccess, renderNotFound,
     renderSeasonsList, renderSeasonDetail, renderFursonasList, renderPublish,
+    renderFursonaDetail,
     setAdminEmail
 } from "./admin-page.js";
 
@@ -42,7 +45,6 @@ function localToIso(value) {
     return isNaN(d) ? null : d.toISOString();
 }
 
-
 async function ensureAdmin() {
     if (!isSupabaseConfigured) {
         app.innerHTML = `<section class="admin-message"><h1>Supabase не настроен</h1><p>Заполни config.js.</p></section>`;
@@ -62,9 +64,24 @@ async function ensureAdmin() {
     return true;
 }
 
-async function viewSeasons() {
+const FILTER_VALUES = ["draft", "nominations", "voting", "completed", "archived"];
+
+async function viewSeasons(filter = "all") {
     const seasons = await adminListSeasons();
-    app.innerHTML = renderSeasonsList(seasons);
+    app.innerHTML = renderSeasonsList(seasons, filter);
+}
+
+async function viewFursona(fursonaId) {
+    const [fursonas, participations] = await Promise.all([
+        adminListFursonas(),
+        adminGetFursonaParticipation(fursonaId)
+    ]);
+    const fursona = fursonas.find(f => f.id === fursonaId);
+    if (!fursona) {
+        app.innerHTML = renderNotFound();
+        return;
+    }
+    app.innerHTML = renderFursonaDetail(fursona, participations);
 }
 
 async function viewSeason(seasonId) {
@@ -93,8 +110,12 @@ async function renderRoute() {
     const [route, id] = hash.slice(1).split("/");
 
     try {
-        if (route === "seasons" || route === "") await viewSeasons();
+        if (route === "seasons" || route === "") {
+            const filter = id && FILTER_VALUES.includes(id) ? id : "all";
+            await viewSeasons(filter);
+        }
         else if (route === "season" && id) await viewSeason(id);
+        else if (route === "fursona" && id) await viewFursona(id);
         else if (route === "fursonas") await viewFursonas();
         else if (route === "publish" && id) await viewPublish(id);
         else app.innerHTML = renderNotFound();
@@ -257,6 +278,62 @@ async function handleClick(event) {
                 if (!confirm("Опубликовать результаты? Публичные результаты станут видны всем.")) return;
                 await adminPublishSeason(el.dataset.seasonId);
                 toast("Результаты опубликованы", "ok");
+                await renderRoute();
+                return;
+            }
+            case "open-voting": {
+                event.preventDefault();
+                const seasonId = el.dataset.seasonId;
+
+                const seasons = await adminListSeasons();
+                const currentVoting = seasons.find(s => s.status === "voting" && s.id !== seasonId);
+
+                const input = prompt("Сколько дней будет идти голосование?", "7");
+                if (input === null) return;
+                const days = parseInt(input, 10);
+                if (!Number.isFinite(days) || days < 1 || days > 365) {
+                    toast("Введите число от 1 до 365");
+                    return;
+                }
+
+                if (currentVoting) {
+                    const proceed = confirm(
+                        `Сейчас идёт голосование в сезоне «${currentVoting.title}» (${currentVoting.year}).\n\n` +
+                        `При открытии нового голосования этот сезон будет переведён в статус «завершён». Продолжить?`
+                    );
+                    if (!proceed) return;
+                }
+
+                await adminOpenVoting(seasonId, days);
+                toast(
+                    `Голосование открыто на ${days} дн.` +
+                    (currentVoting ? ` Сезон «${currentVoting.title}» закрыт.` : ""),
+                    "ok"
+                );
+                await renderRoute();
+                return;
+            }
+            case "close-voting": {
+                event.preventDefault();
+                if (!confirm("Закрыть голосование? Пользователи больше не смогут голосовать. Публикация результатов — отдельный шаг.")) return;
+                await adminCloseVoting(el.dataset.seasonId);
+                toast("Голосование закрыто", "ok");
+                await renderRoute();
+                return;
+            }
+            case "archive-season": {
+                event.preventDefault();
+                if (!confirm("Перевести сезон в архив? Сезон станет доступен только для просмотра.")) return;
+                await adminArchiveSeason(el.dataset.seasonId);
+                toast("Сезон в архиве", "ok");
+                await renderRoute();
+                return;
+            }
+            case "unpublish-season": {
+                event.preventDefault();
+                if (!confirm("Снять публикацию результатов? Публичные результаты станут недоступны.")) return;
+                await adminUnpublishResults(el.dataset.seasonId);
+                toast("Публикация снята", "ok");
                 await renderRoute();
                 return;
             }

@@ -1,95 +1,117 @@
 # Changelog
 
-Все заметные изменения проекта фиксируются здесь.
+All notable changes to this project are documented here.
 
-Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
-проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+> Historical entries `[0.1.0]`–`[0.3.0]` are preserved in the original
+> language (Russian). Entries from `[0.4.0]` onward are in English to
+> match the rest of the documentation.
+
+## [0.4.0] - 2026-12-26
 
 ### Added
 
-- Frontend подключён к Supabase:
-  - `assets/js/services/supabase.js` — клиент `@supabase/supabase-js@2` (ESM через jsDelivr).
-  - `assets/js/services/season-repository.js` — чтение сезона, категорий, номинантов; JSON fallback при пустом `config.js`.
-  - `assets/js/services/vote-service.js` — `castVote()` (RPC `cast_vote`), `getMyVotes()`, `signOut()`.
-  - `assets/js/features/auth/auth-widget.js` — email/password sign in / sign up / sign out; reload на `SIGNED_IN` / `SIGNED_OUT`.
-- `assets/js/features/voting.js` — голос через RPC `cast_vote`; `mapVoteError` покрывает все SQLSTATE + `permission denied` / `Could not find the function` (PostgREST блокирует анонима из-за `revoke from anon`).
-- `assets/js/features/nomination-list.js` — состояние карточек из `myVotes` (не `localStorage`); null-check на `.vote-label`, `#vote-status`, `spinner`, `successMark`, `dialogStatus`, `closeButton`.
-- `assets/js/app.js` — `getMyVotes()` перед рендером; `myVotes` передаётся в `initNominationList` / `initVoting`; одноразовая очистка `furwards:v1:*` из `localStorage`.
-- `config.js` — локальные `supabaseUrl` и publishable key (`sb_publishable_...`); `authProvider: "email"`.
-- `index.html` — `#auth-slot` в шапке; удалён Cloudflare beacon (не нужен локально, даёт CORS-ошибку).
-- Миграция `20261226000000_venue_and_banner.sql`: `categories.banner_url`; venue-поля на `seasons` (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`); enum `venue_kind`; view `season_ceremony`.
-- Документация синхронизирована с интегрированным frontend: `README.md`, `SECURITY.md`, `ARCHITECTURE.md`, `DEMO.md`, `CONTENT_GUIDE.md`, `DATABASE.md`.
-- `admin_* RPC`, миграция `20261226000001_admin_rpc.sql`
-- Миграция `20261226000001_admin_rpc.sql`: `admin_*` RPC —
-  `admin_list_seasons`, `admin_get_season`, `admin_list_fursonas`,
-  `admin_create_season`, `admin_update_season`,
-  `admin_create_category`, `admin_update_category`,
-  `admin_add_nominee`, `admin_set_nominee_approved`, `admin_delete_nominee`,
-  `admin_create_fursona`, `admin_update_fursona`.
-- `publish_season_results` переопределена: пишет запись в `admin_audit_log`
-  (ранее RPC была admin-only, но audit не вела).
-- Админ-панель (`admin.html`, `assets/css/admin.css`,
-  `assets/js/admin/admin-app.js`, `assets/js/admin/admin-page.js`):
-  - список всех сезонов, включая `draft` / `archived`;
-  - форма редактирования сезона (статус, окно голосования, venue/ceremony);
-  - CRUD категорий, добавление и одобрение номинантов;
-  - CRUD фурсон;
-  - публикация результатов и live-статистика.
-- `assets/js/services/admin-repository.js` переписан: все операции идут
-  через `supabase.rpc("admin_*")` вместо прямых `insert`/`update`.
-- `admin-app.js`: `ensureAdmin()` проверяет сессию через `getSession()`
-  и роль через RPC `is_admin()`. Роутер `#seasons`, `#season/:id`,
-  `#fursonas`, `#publish/:id`.
-- `admin-page.js`: чистые функции рендеринга (`renderLogin`,
-  `renderNoAccess`, `renderSeasonsList`, `renderSeasonDetail`,
-  `renderFursonasList`, `renderPublish`).
+**Frontend ↔ Supabase integration**
+
+- `assets/js/services/supabase.js` — client (`@supabase/supabase-js@2`, ESM via jsDelivr)
+- `assets/js/services/season-repository.js` — reads season, categories, nominees; JSON fallback if `config.js` is empty
+- `assets/js/services/vote-service.js` — `castVote()` (RPC `cast_vote`), `getMyVotes()`, `signOut()`, `signInWithProvider()`
+- `assets/js/services/results-repository.js` — `getPublicResults()`, `isResultsPublished()`
+- `assets/js/features/auth/auth-widget.js` — email/password sign in / up / out via styled `<dialog>`; reloads page on `SIGNED_IN` / `SIGNED_OUT`
+- `assets/js/features/voting.js` — voting via `cast_vote` RPC; `mapVoteError` covers all SQLSTATE cases + `permission denied` / `Could not find the function` (PostgREST rejects anon before the function body runs)
+- `assets/js/features/nomination-list.js` — card state comes from `myVotes` (not `localStorage`)
+- `assets/js/app.js` — `getMyVotes()` before render, `myVotes` passed into `initNominationList` / `initVoting`
+- `config.js` — local `supabaseUrl` and publishable key (`sb_publishable_...`), `authProvider: "email"`
+- `index.html` — `#auth-slot` in header, `<dialog id="auth-dialog">`, results nav link
+
+**Public results page**
+
+- `assets/js/pages/results.js` — `renderResultsPage`: table sorted by `vote_count`, winner highlight, "not published yet" state
+- `assets/js/app.js` — `#results` hash route
+- `assets/css/awards.css` — result table styles
+
+**Admin panel** — separate entry point (`<meta name="robots" content="noindex">`)
+
+- `admin.html`, `assets/css/admin.css`
+- `assets/js/features/admin/admin-app.js` — session check (`getSession()` + `is_admin()` RPC), hash router, delegated handlers
+- `assets/js/features/admin/admin-page.js` — render functions
+- `assets/js/services/admin-repository.js` — all operations go through `supabase.rpc("admin_*")`
+- Routes: `#seasons` (list + status filter chips), `#season/:id` (edit, quick actions, categories accordion), `#fursonas`, `#fursona/:id` (participation across seasons), `#publish/:id` (live counts + publish)
+- Quick actions: open voting (duration prompt, auto-closes currently voting season), close voting, archive, unpublish
+- Cross-links: admin ↔ site, nominee → fursona, fursona → season
+
+**Database** — migration `20261226000000_venue_and_banner.sql`
+
+- `categories.banner_url`
+- `seasons` venue/ceremony fields: `venue_kind` (enum `online`/`offline`/`hybrid`), `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`
+- View `season_ceremony` (JSONB, `security_barrier`)
+
+**Database** — migration `20261226000001_admin_rpc.sql`
+
+- Read: `admin_list_seasons`, `admin_get_season`, `admin_list_fursonas`
+- Season writes: `admin_create_season`, `admin_update_season` (requires `voting_ends_at` when `status = 'voting'`)
+- Category writes: `admin_create_category`, `admin_update_category`
+- Nominee writes: `admin_add_nominee` (creates with `is_approved = false`), `admin_set_nominee_approved`, `admin_delete_nominee`
+- Fursona writes: `admin_create_fursona`, `admin_update_fursona`
+- All check `is_admin()`, write `admin_audit_log`, `revoke ... from anon`, `grant ... to authenticated`
+- `publish_season_results` redefined to write an audit row (`season.publish`)
+
+**Database** — migration `20261226000002_admin_voting_control.sql`
+
+- `admin_open_voting(season_id, duration_days = 7)` — starts voting window, auto-closes any other voting season, resets `results_published_at`
+- `admin_close_voting(season_id)` — voting → completed
+- `admin_archive_season(season_id)` — voting/completed → archived
+- `admin_unpublish_results(season_id)` — resets `results_published_at`
+- `admin_get_fursona_participation(fursona_id)` — nominations across seasons for one fursona
+
+**Tests**
+
+- `supabase/tests/database/07_admin_rpc.test.sql` (16 tests)
+- `supabase/tests/database/08_admin_voting.test.sql` (20 tests)
+- Total: 8 files, 78 tests (was 7 files, 58 tests at 0.3.0)
 
 ### Changed
 
-- Голосование больше не использует `localStorage`. Источник истины — таблица `votes`; состояние карточек приходит из `getMyVotes()` (RLS: аноним видит `{}`, залогиненный — только свои голоса).
-- Миграции реорганизованы: 14-значные timestamp-имена, один concern на файл.
-  - `202612250002_schema_review.sql` разбит на `20261125000002_staff_and_visibility.sql`, `20261125000003_delete_protection.sql`, `20261125000004_publication.sql`, `20261125000005_updated_at_triggers.sql`, `20261125000007_admin_audit_log.sql`.
-  - `handle_new_user` сведён в один файл `20261125000006_handle_new_user.sql` (финальная md5-версия; промежуточные удалены).
-  - `202612250000_pgtap.sql` перенесён в `20261124000000_bootstrap_extensions.sql` вместе с `pgcrypto`.
-  - `public_vote_results` и `admin_vote_results` определяются один раз (финальные версии).
-- `README.md` — «Готово» пополнено (Supabase Auth, `cast_vote`, `getMyVotes`); «В работе» очищено; публичная страница результатов помечена как следующий приоритет.
-- `SECURITY.md` — терминология ключей приведена к новой версии Supabase CLI: `service_role` → `secret` (`sb_secret_...`), `anon` → `publishable` (`sb_publishable_...`); добавлены правила про `revoke from anon` на `cast_vote`, `getMyVotes` для анонима, сессию Auth в `localStorage`, `enable_confirmations`, `.gitignore` для `supabase/snippets/`.
-- `DEMO.md` — переписан как «Fallback-режим» (JSON без голосования), а не «текущий режим frontend».
-- `CONTENT_GUIDE.md` — Supabase основной способ ведения контента, JSON — fallback.
-- `DATABASE.md` — список миграций и объектов приведён к реальному дереву; добавлены venue-поля, `banner_url`, `season_ceremony`.
-- `season-repository.js`: `getActiveSeason()` и `getSeasonByYear()`
-  используют `.maybeSingle()` вместо `.single()`. Раньше пустая таблица
-  `seasons` (например, после `supabase db reset --no-seed`) давала
-  `PGRST116`; теперь — читаемое сообщение «Нет активного сезона».
-- `app.js`: `catch`-блок показывает контекстное сообщение
-  («Нет активного сезона» / «Supabase не настроен») вместо устаревшего
-  «Проверьте JSON-файлы в папке data».
-- Админ-панель: `admin_update_season` требует `voting_ends_at` при
-  статусе `voting` (иначе `22023`). `admin_add_nominee` создаёт
-  номинанта с `is_approved = false` — нужно явно одобрить через
-  `admin_set_nominee_approved`.
-- `DATABASE.md`: раздел про назначение администратора — добавлен
-  рабочий рецепт с `session_replication_role = replica`, потому что
-  триггер `protect_profile_role` блокирует `update profiles set role='admin'`
-  из SQL Editor (там `auth.uid() = null`).
+- **Voting no longer uses `localStorage`.** `votes` table is the source of truth; card state comes from `getMyVotes()` via RLS (`{}` for anon, own votes for a logged-in user)
+- **Migrations reorganized** — 14-digit timestamps, one concern per file
+  - `202612250002_schema_review.sql` split into `20261125000002_staff_and_visibility.sql`, `20261125000003_delete_protection.sql`, `20261125000004_publication.sql`, `20261125000005_updated_at_triggers.sql`, `20261125000007_admin_audit_log.sql`
+  - `handle_new_user` consolidated into `20261125000006_handle_new_user.sql` (md5 fallback)
+  - `202612250000_pgtap.sql` merged into `20261124000000_bootstrap_extensions.sql` together with `pgcrypto`
+  - `public_vote_results` and `admin_vote_results` defined once (final versions)
+- `season-repository.js` — `getActiveSeason()` and `getSeasonByYear()` use `.maybeSingle()`; empty `seasons` table (e.g. after `db reset --no-seed`) gives a readable error instead of `PGRST116`
+- `app.js` — `catch` handler shows a contextual message ("No active season" / "Supabase not configured") instead of "Check JSON files in data/"
+- CSS cleanup — unified color tokens, removed dead classes
+  - `main.css` — semantic tokens in `:root` (`--accent-hover`, `--accent-soft`, `--accent-on`, `--danger*`, `--warn*`, `--dialog-bg`, …); yellow defaults for base theme; `awards.css` overrides to green; removed unused `.feature-*`, `.category-*`, `.nominee-*`, `.social-*`, `.gallery-*`, `.search-input`, `.filter-select`, `.toolbar`, `.results-row`
+  - `awards.css` — same tokens; fixed `.result-row.is-winner` background (was yellow from old palette); fixed duplicated `.fursona-name-fallback`; single `@media (max-width: 640px)` block
+  - `admin.css` — same tokens; dropped local `--admin-*` set; fixed mobile sidebar (`margin-left: auto` on `.admin-sidebar-footer`, not `.admin-logout`); hidden scrollbar on horizontal mobile sidebar; `focus-visible` for all interactive elements; `prefers-reduced-motion`; `admin-toast` slide-in
+- Documentation rewritten to reflect new features:
+  - `README.md` — tightened from ~500 to ~230 lines; features-first structure; known limitations call-out
+  - `SECURITY.md` — tightened from ~330 to ~150 lines; scope/checklist updated; first-admin recipe documented (`session_replication_role = replica`)
+  - `ARCHITECTURE.md`, `BACKEND_IMPLEMENTATION.md`, `DATABASE.md`, `CONTENT_GUIDE.md` — updated to reflect admin panel, results page, voting control, 12 migrations, 17 admin RPCs, 8/78 tests
+  - Key names updated to new Supabase CLI: `service_role` → `secret` (`sb_secret_...`), `anon` → `publishable` (`sb_publishable_...`)
 
 ### Removed
 
-- `assets/js/core/storage.js` — localStorage-голоса demo-режима больше не используются.
+- `assets/js/core/storage.js` — localStorage demo votes no longer used
+- `docs/DEMO.md` — content merged into README "Fallback" section
+- Dead CSS classes from `main.css`: `.feature-*`, `.category-*`, `.nominee-*`, `.nominee-portrait`, `.nominee-avatar`, `.nominee-gallery`, `.gallery-thumb`, `.social-links`, `.social-chip`, `.search-input`, `.filter-select`, `.toolbar`, `.results-row`, `.text-link`, `.tag`, `.notice`, `.empty-state`, `.info-panel`, `.section`
 
 ### Fixed
 
-- `voting.js`: `TypeError: Cannot read properties of null (reading 'textContent')` — null-check на `.vote-label`, `#vote-status`, `spinner`, `successMark`, `dialogStatus`, `closeButton`.
-- Анонимный клик «Голосовать» больше не показывает «Не удалось отправить голос. Попробуйте ещё раз.» — `mapVoteError` распознаёт `permission denied` и `Could not find the function`, которые возвращает PostgREST из-за `revoke from anon` на `cast_vote`. Показывается «Войдите, чтобы проголосовать.».
-- После logout карточки больше не показывают «Голос учтён» — `auth-widget.js` на `SIGNED_OUT` перезагружает страницу, `getMyVotes()` для анонима возвращает `{}`.
-- Убрана клиентская `getUser()`-проверка в `vote-service.js`: `getUser()` без сессии возвращает `AuthSessionMissingError` с текстом, который не маппился в `mapVoteError`. Теперь RPC-путь даёт `permission denied` → корректный маппинг.
-- `PGRST116` при пустой таблице `seasons` — см. `.maybeSingle()` выше.
-- Админка: при отсутствии роли `admin` теперь (после доработки
-  `renderNoAccess(email)`) видно, **какой** email залогинен и какой SQL
-  выполнить для повышения роли. Раньше экран «Нет доступа» не подсказывал
-  причину.
+- `voting.js` — `TypeError: Cannot read properties of null` on `.vote-label`, `#vote-status`, `spinner`, `successMark`, `dialogStatus`, `closeButton` (null checks added)
+- Anonymous vote attempt showed "Не удалось отправить голос. Попробуйте ещё раз." — `mapVoteError` now recognizes `permission denied` and `Could not find the function` from PostgREST and shows "Войдите, чтобы проголосовать."
+- After logout, cards stayed in "Голос учтён" state — `auth-widget.js` reloads on `SIGNED_OUT`, `getMyVotes()` returns `{}` for anon
+- Removed client-side `getUser()` check from `vote-service.js` — without a session it returned `AuthSessionMissingError` with a message `mapVoteError` did not handle. Now the RPC returns `permission denied` → correct mapping
+- `PGRST116` when `seasons` table is empty — see `.maybeSingle()` above
+- Admin "No access" screen now shows the logged-in email and the exact SQL to run for promotion (`renderNoAccess(email)`)
+- `08_admin_voting.test.sql` — VALUES length mismatch in multi-row `INSERT ... seasons` (second row was missing `voting_starts_at`/`voting_ends_at`); Postgres rejects with "VALUES lists must all be the same length"
+
+### Security
+
+- `admin_*` RPCs follow the `is_admin()` + `admin_audit_log` pattern (17 RPCs across 2 migrations); `revoke ... from anon`, `grant ... to authenticated`
+- First admin promotion documented as requiring `session_replication_role = replica` — a direct `UPDATE` from SQL Editor fails because `auth.uid()` is `null` there and `protect_profile_role` blocks the change
 
 ## [0.3.0] - 2026-12-25
 
@@ -106,7 +128,7 @@
 
 - `cast_vote()`: голос стал неизменяемым — только `INSERT`, без `UPDATE`. Повторный голос возвращает `23505`, первоначальный выбор сохраняется.
 - Результаты во время голосования доступны только администратору через `admin_vote_results()`; публичные агрегаты — только после `publish_season_results()` (`status IN ('completed','archived')` и `results_published_at IS NOT NULL`).
-- Роли сведены к двум: `voter` и `admin`. Значение `moderator` остаётся в enum для совместимости миграций, но не даёт привилегий.
+- Роли сведены к двум: `voter` и `admin`. Значение `moderator` остаётся в enum для совместимости миграций, но не привилегий не даёт.
 - `is_staff()` возвращает `true` только для `admin`.
 - `is_admin()` доступна для `anon` (безопасна: без `auth.uid()` возвращает `false`).
 - Storage: bucket `furwards-media`, запись (insert/update/delete) — только для `admin`.

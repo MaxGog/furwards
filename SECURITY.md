@@ -1,240 +1,211 @@
 # Security Policy
 
-## Поддерживаемые версии
+## Supported versions
 
-Проект находится в активной разработке. Публичный production-запуск ещё не состоялся, поэтому строгого разделения на LTS-ветки нет.
+Project is in active development. No public production launch yet, so there are no LTS branches.
 
-| Версия | Поддержка |
+| Version | Supported |
 | --- | --- |
-| `main` (ветка разработки) | ✅ активная |
-| Теги `v0.x` | ⚠️ только критические исправления |
-| Форки и производные | ❌ не поддерживаются владельцем |
+| `main` | ✅ active |
+| `v0.x` tags | ⚠️ critical fixes only |
+| Forks and derivatives | ❌ not maintained by the owner |
 
-Если ты используешь форк или производный проект — сообщай об уязвимостях его мейнтейнеру, а не в этот репозиторий.
-
----
-
-## Сообщить об уязвимости
-
-**Не открывай публичный issue с эксплуатационными деталями.** Публичный issue виден всем, включая потенциальных атакующих, и до исправления может быть использован.
-
-Предпочтительный способ — **GitHub Security Advisories**:
-
-1. Открой вкладку [Security](https://github.com/maxgog/furawards/security).
-2. Нажми **Report a vulnerability**.
-3. Опиши проблему в приватном канале — увидеть её сможешь только ты и мейнтейнер.
-
-Альтернативные способы (если не получается через GitHub):
-
-- **Telegram:** [@maxupshurlive](https://t.me/maxupshurlive) — приватное сообщение.
-- **Прямое письмо:** через контакт в [GitHub profile](https://github.com/maxgog).
-
-Не отправляй детали уязвимости в публичные Discussions, Issues, Pull Requests или Telegram-чаты сообщества.
+If you use a fork — report vulnerabilities to its maintainer, not this repository.
 
 ---
 
-## Что включить в отчёт
+## Reporting a vulnerability
 
-Хороший отчёт позволяет воспроизвести проблему и оценить серьёзность. Приложи:
+**Do not open a public issue with exploit details.** Public issues are visible to attackers before a fix lands.
 
-- **Краткое описание** — что за уязвимость, к какому классу относится (broken access control, SQL injection, privilege escalation, XSS, и т.п.).
-- **Затронутый компонент** — таблица, RPC-функция (`cast_vote`, `admin_vote_results`, `publish_season_results`), RLS-политика, frontend-модуль (`features/auth/auth-widget.js`, `services/vote-service.js`, `features/voting.js`, `services/supabase.js`), workflow.
-- **Шаги воспроизведения** — минимальная последовательность запросов или действий. Для SQL-уязвимостей — конкретные `select`/`insert`/RPC-вызовы.
-- **Ожидаемое поведение** — что должно было произойти по правилам модели.
-- **Фактическое поведение** — что происходит на самом деле. Если возможно, приложи SQLSTATE и текст ошибки.
-- **Окружение** — локальный стек (`supabase start`) или production-project, версия Supabase CLI, версия PostgreSQL.
-- **Оценка серьёзности** — по [CVSS 3.1](https://www.first.org/cvss/calculator/3.1) или хотя бы словесно (critical / high / medium / low).
-- **PoC** — по возможности. Если PoC содержит реальные данные или секреты — не прикладывай, опиши словами.
-- **Предлагаемое исправление** — если готов. Не обязательно, но помогает.
+**Preferred:** [GitHub Security Advisories](https://github.com/maxgog/furawards/security) → **Report a vulnerability**. Only you and the maintainer see it.
 
-**Не прикладывай:**
+**Alternative** (if Advisories unavailable):
 
-- Реальные секреты (`secret` key / `sb_secret_...`, database password, OAuth client secrets).
-- Токены сессии Supabase Auth (`access_token`, `refresh_token`) и содержимое `localStorage`.
-- Персональные данные других пользователей.
-- Эксплуатационные детали в открытых каналах.
+- Telegram: [@maxupshurlive](https://t.me/maxupshurlive) — private message
+- Direct contact via [GitHub profile](https://github.com/maxgog)
+
+Do not post details in Discussions, public issues, PRs, or community chats.
 
 ---
 
-## Что считается уязвимостью
+## What to include
 
-Проект — это Supabase-бэкенд с RLS, RPC и статическим frontend. Ниже — классы проблем, которые нас интересуют.
+- **Summary** — vulnerability class (broken access control, SQL injection, privilege escalation, XSS, …)
+- **Component** — table, RPC (`cast_vote`, `admin_*`, `publish_season_results`), RLS policy, frontend module (`auth-widget.js`, `vote-service.js`, `voting.js`, `supabase.js`), workflow
+- **Reproduction** — minimal sequence of requests or actions. For SQL — concrete `select`/`insert`/RPC calls
+- **Expected vs actual** — what should happen per the model, what happens instead. Include SQLSTATE and error text if available
+- **Environment** — local stack (`supabase start`) or production project, Supabase CLI version, PostgreSQL version
+- **Severity** — [CVSS 3.1](https://www.first.org/cvss/calculator/3.1) score or at least critical / high / medium / low
+- **PoC** — optional. If it contains real data or secrets, describe in words instead
+- **Suggested fix** — optional
 
-### В скоупе
-
-- **Обход RLS** — пользователь видит или изменяет данные, к которым не должен иметь доступ.
-- **Обход ограничений голосования** — повторный голос, изменение голоса, голос за неодобренного номинанта, голос в неактивной категории, голос вне временного окна.
-- **Обход `revoke from anon` на `cast_vote`** — если аноним может вызвать RPC (например, после `grant execute ... to anon` в новой миграции).
-- **Обход прав администратора** — `voter` может вызвать `admin_*` RPC, изменить роль, опубликовать результаты, увидеть live-статистику.
-- **SQL-инъекции** — в RPC-функциях, динамическом SQL, триггерах.
-- **Утечка результатов до публикации** — `public_vote_results` возвращает строки до `results_published_at`.
-- **Повышение привилегий** — self-promotion через `profiles`, обход `protect_profile_role`.
-- **Обход `prevent_delete_with_votes`** — удаление сущности с голосами через каскад или альтернативный путь.
-- **Утечка секретов** — `secret` key (`sb_secret_...`, бывший `service_role`), database password, OAuth secrets в Git, frontend, логах, workflow.
-- **Проблемы Storage** — публичный доступ к приватным файлам, upload/update/delete без staff-прав.
-- **XSS во frontend** — если пользовательские данные (имена, описания, ссылки) выводятся без экранирования.
-- **Уязвимости в зависимостях** — `@supabase/supabase-js`, Supabase CLI, Docker-образы.
-- **Проблемы CI** — workflow, который позволяет выполнить произвольный код из PR, получить доступ к секретам.
-
-### Вне скоупа
-
-- **Sybil-атаки** — регистрация множества аккаунтов. Модель голосования ограничивает одного пользователя одним голосом, но не защищает от множества аккаунтов. Это известное ограничение, а не уязвимость. См. [README → Модель голосования](README.md#-модель-голосования).
-- **Отсутствие CAPTCHA / rate limiting** — запланировано, не является уязвимостью.
-- **DDoS на GitHub Pages / Supabase** — вне нашего контроля.
-- **Атаки на провайдера OAuth** — Discord/Telegram/GitHub, вне нашего контроля.
-- **Социальная инженерия** — вне скоупа.
-- **Физический доступ** — вне скоупа.
-- **Утечки через скомпрометированный браузер / расширения** — вне скоупа.
-
-Сомневаешься, в скоупе ли? — сообщи. Лучше отклонить как «вне скоупа», чем пропустить реальную проблему.
+**Do not include:** real secrets (`sb_secret_...`, database password, OAuth client secrets), Supabase Auth tokens (`access_token`, `refresh_token`), `localStorage` contents, other users' personal data, exploit details in public channels.
 
 ---
 
-## Сроки реакции
+## Scope
 
-Это community-проект без выделенной команды безопасности. Сроки — best-effort.
+The project is a Supabase backend with RLS, RPCs, and a static frontend.
 
-| Этап | Ожидаемый срок |
+### In scope
+
+- **RLS bypass** — reading or modifying data the user should not access
+- **Voting rule bypass** — duplicate vote, vote change, vote for unapproved nominee, vote in inactive category, vote outside voting window
+- **`cast_vote` grant bypass** — anonymous caller able to invoke the RPC (e.g. after `grant execute ... to anon` in a new migration)
+- **Privilege escalation** — `voter` calling `admin_*` RPCs, changing role, publishing results, seeing live counts
+- **SQL injection** — RPC functions, dynamic SQL, triggers
+- **Early result leak** — `public_vote_results` returning rows before `results_published_at`
+- **Self-promotion** — bypassing `protect_profile_role` through `profiles`
+- **Deletion guard bypass** — removing a season/category/nominee that still has votes
+- **Secret leak** — `sb_secret_...` (formerly `service_role`), database password, OAuth secrets in Git, frontend, logs, workflow
+- **Storage issues** — public access to private files, upload/update/delete without admin rights
+- **XSS** — user data rendered without escaping
+- **Dependency vulnerabilities** — `@supabase/supabase-js`, Supabase CLI, Docker images
+- **CI issues** — workflow that runs arbitrary code from PRs with secret access
+
+### Out of scope
+
+- **Sybil attacks** — mass account registration. The voting model limits one vote per user, not one user per person. Known limitation, not a vulnerability. See [docs/BACKEND_IMPLEMENTATION.md → Voting model](docs/BACKEND_IMPLEMENTATION.md#1-модель-голосования).
+- **Missing CAPTCHA / rate limiting** — planned, not a bug
+- **DDoS on GitHub Pages / Supabase** — outside our control
+- **OAuth provider compromise** — Discord / Telegram / GitHub, outside our control
+- **Social engineering, physical access, compromised browser / extensions** — outside scope
+
+In doubt? Report. Better to close as out-of-scope than miss a real issue.
+
+---
+
+## Response timeline
+
+Community project, best-effort:
+
+| Stage | Target |
 | --- | --- |
-| Подтверждение получения отчёта | 3 рабочих дня |
-| Первичная оценка (severity, воспроизведение) | 7 рабочих дней |
-| План исправления | 14 рабочих дней для critical/high, по возможности для medium/low |
-| Исправление в `main` | зависит от сложности; для critical — в приоритете |
-| Публичное раскрытие | по согласованию с репортёром |
+| Acknowledge | 3 business days |
+| Initial assessment | 7 business days |
+| Fix plan | 14 business days (critical/high) |
+| Fix in `main` | depends on complexity; critical prioritized |
+| Public disclosure | coordinated with reporter |
 
-Если по какой-то причине не можешь получить ответ в эти сроки — напиши повторно в Telegram или открой **приватный** draft advisory в GitHub.
-
----
-
-## Политика раскрытия
-
-Мы придерживаемся **coordinated disclosure**:
-
-1. Ты сообщаешь об уязвимости приватно.
-2. Мы подтверждаем получение, оцениваем, воспроизводим.
-3. Мы готовим исправление.
-4. Мы согласуем дату публичного раскрытия.
-5. После исправления и деплоя — публикуем GitHub Security Advisory с описанием и CVE (если применимо).
-6. Ты получаешь кредит в advisory (если хочешь).
-
-**Стандартный срок embargo** — 90 дней с момента подтверждения. Если уязвимость эксплуатируется в дикой природе или требует срочного раскрытия — обсудим сокращение.
-
-Мы просим не публиковать детали уязвимости до согласованной даты. Если ты не получил ответ в разумные сроки и считаешь, что проблема требует публичного раскрытия — сообщи нам напрямую, обсудим.
+No response within these windows — message again on Telegram or open a **private** draft advisory.
 
 ---
 
-## Признание
+## Disclosure policy
 
-Мы благодарны всем, кто ответственно сообщает об уязвимостях. По желанию ты можешь быть указан:
+**Coordinated disclosure** with a 90-day embargo from confirmation (shorter if exploited in the wild or urgent).
 
-- в GitHub Security Advisory;
-- в [CHANGELOG.md](CHANGELOG.md) в разделе «Security»;
-- в этом файле, в списке благодарностей (если будешь часто помогать).
+After fix and deploy — public GitHub Security Advisory with description and CVE (if applicable). Reporter is credited (opt-in).
 
-Программа bug bounty не предусмотрена — проект community, без бюджета. Но мы ценим вклад и стараемся отмечать его публично.
+We ask you not to publish details before the agreed date. If we cannot agree on a timeline, discuss directly before going public.
 
 ---
 
-## Ожидания по безопасности
+## Recognition
 
-Эти правила — не пожелания, а требования к коду и инфраструктуре. Нарушение любого из них — потенциальная уязвимость.
+Bug bounty is not available — community project, no budget. We credit reporters:
 
-### Секреты
+- GitHub Security Advisory
+- [CHANGELOG.md](CHANGELOG.md) → Security section
+- This file (for regular contributors)
 
-- В браузере допустим **только** Supabase publishable / anon key (`sb_publishable_...`).
-- `secret` key (`sb_secret_...`, бывший `service_role`), database password, OAuth client secrets **никогда** не попадают в Git, frontend, публичные логи.
-- `sb_publishable_...` **можно** коммитить в `config.js` — он уходит в браузер, защита — в RLS. `sb_secret_...` — нельзя.
-- Секреты в CI — только через GitHub Actions Secrets. Не через `env:` в открытом виде, не через `echo` в логах.
-- `.env`, `supabase/.env`, `supabase/.temp/`, `supabase/.branches/`, `supabase/snippets/` — в `.gitignore`.
-- `supabase/snippets/` — личные SQL-черновики Studio. Не коммитить, содержит локальные UUID и промежуточные запросы.
+---
 
-### Доступ к данным
+## Security expectations
 
-- **Все** таблицы с пользовательскими данными имеют RLS. Новая таблица без RLS — блокер для merge.
-- RLS-политики проверяют **`auth.uid()`** и роли, а не полагаются на клиентские проверки.
-- Запись голосов — **только** через RPC `cast_vote`. Прямой `INSERT/UPDATE/DELETE` в `votes` из браузера запрещён.
-- Аноним не может вызвать `cast_vote`: в миграции `revoke all ... from anon`. PostgREST возвращает `permission denied for function cast_vote` (401). Не возвращай `grant execute ... to anon` без явной причины — это откроет голосование без логина.
-- `getMyVotes()` для анонима возвращает `{}` через RLS (`voter_id = auth.uid()`). Это ожидаемо, не баг.
-- Административные операции — через RPC с проверкой `is_admin()`.
-- Административные роли назначаются **только** вручную доверенным администратором. Публичной регистрации администраторов нет.
+These are requirements, not suggestions. Violation is a potential vulnerability.
 
-### Проверки на сервере
+### Secrets
 
-- **Не доверяй проверкам, которые существуют только в JavaScript.** UI может быть обойдён (DevTools, curl, скрипт).
-- Клиентская проверка в `voting.js` (залогинен ли пользователь, есть ли уже голос) — только UX. Защита — `cast_vote` (RPC) и RLS на `votes`.
-- Время голосования проверяется **на сервере** через `now()`, а не по часам браузера.
-- Активность категории, одобрение номинанта, статус сезона — всё проверяется в RPC.
-- `results_published_at` не выставляется автоматически. Публикация — явное действие администратора.
+- Browser may hold **only** the publishable key (`sb_publishable_...`)
+- `sb_secret_...` (formerly `service_role`), database password, OAuth client secrets — **never** in Git, frontend, or public logs
+- `sb_publishable_...` in `config.js` **is safe to commit** — it ends up in the browser, protection is RLS
+- CI secrets — GitHub Actions Secrets only. Not inline `env:`, not `echo` in logs
+- `.env`, `supabase/.env`, `supabase/.temp/`, `supabase/.branches/`, `supabase/snippets/` — in `.gitignore`. `snippets/` are Studio scratch files with local UUIDs — never commit
 
-### Модель голосования
+### Data access
 
-- **Один неизменяемый голос** на пользователя в категории сезона. Ограничение `UNIQUE (season_id, category_id, voter_id)`.
-- **Публичные результаты** доступны только после `status in ('completed', 'archived')` и `results_published_at IS NOT NULL`.
-- **Live-статистика** — только через `admin_vote_results()`, только для администратора.
-- **Анонимный вызов `cast_vote`** отклоняется PostgREST (`permission denied`, 401), потому что RPC отозвана у `anon`. Frontend маппит это в «Войдите, чтобы проголосовать.». Это часть модели, а не ошибка конфигурации.
+- **All** tables with user data have RLS. A new table without RLS — merge blocker
+- Policies check `auth.uid()` and role server-side, not client checks
+- Vote writes go **only** through `cast_vote`. Direct `INSERT/UPDATE/DELETE` on `votes` from the browser is forbidden
+- Anon cannot call `cast_vote`: `revoke all ... from anon` in the migration. PostgREST returns `permission denied for function cast_vote` (401). Do not `grant execute ... to anon` without reason — this would open unauthenticated voting
+- `getMyVotes()` returns `{}` for anon via RLS (`voter_id = auth.uid()`). Expected behavior
+- Admin operations — via `admin_*` RPCs with `is_admin()` check
+- Admin roles assigned manually by trusted admin only. No public admin registration
+- First admin promotion requires `session_replication_role = replica` (bypasses `protect_profile_role`). A direct `UPDATE` from SQL Editor fails — see [docs/DATABASE.md → Admin setup](docs/DATABASE.md#10-назначение-администратора)
+
+### Server-side checks
+
+- **Never trust client-only checks.** UI can be bypassed (DevTools, curl, script)
+- Client checks in `voting.js` (logged in? already voted?) are UX only. Real protection — `cast_vote` (RPC) and RLS on `votes`
+- Voting window enforced **server-side** via `now()`, not browser clock
+- Category `is_active`, nominee `is_approved`, season `status` — all checked inside RPCs
+- `results_published_at` not set automatically. Publishing is an explicit admin action
+
+### Voting model
+
+- **One immutable vote** per user per category. `UNIQUE (season_id, category_id, voter_id)`
+- **Public results** visible only when `status in ('completed', 'archived')` and `results_published_at IS NOT NULL`
+- **Live counts** — `admin_vote_results()`, admin only
+- **Anon `cast_vote`** — PostgREST rejects (`permission denied`, 401) due to `revoke from anon`. Frontend maps to "Войдите, чтобы проголосовать." Part of the design
+- **`admin_open_voting`** auto-closes any other season in `voting` status and writes `season.auto_closed` to `admin_audit_log` — expected, not a bug
 
 ### Frontend
 
-- Пользовательские данные (имена, описания, ссылки) экранируются перед вставкой в HTML. `innerHTML` с непроверенными данными — блокер. В проекте для этого используется `escapeHtml` в `nomination-list.js` и `pages.js`.
-- `config.js` содержит только `supabaseUrl`, publishable key (`sb_publishable_...`) и `authProvider`. `sb_publishable_...` — публичный, коммитить можно. `sb_secret_...` — никогда.
-- Сессия Supabase Auth хранится в `localStorage` под ключом `sb-<project-ref>-auth-token`. Это нормально для SPA. Не логируй `access_token` и не отправляй его в сторонние сервисы.
-- В локальной разработке `enable_confirmations = false` (см. `supabase/config.toml`). Перед публичным запуском включи подтверждение email или перейди на Discord OAuth; проверь redirect URLs.
-- `auth-widget.js` при `SIGNED_IN` / `SIGNED_OUT` перезагружает страницу, чтобы пересчитать `myVotes` и перерисовать карточки. Не убирай reload без замены на явный refetch.
-- OAuth redirect URLs ограничены списком в Supabase Auth.
+- User data (names, descriptions, links) escaped before HTML insertion. `innerHTML` with unescaped input — blocker. Project uses `escapeHtml` in `nomination-list.js` and `pages.js`
+- `config.js` holds only `supabaseUrl`, publishable key, `authProvider`. No secrets
+- Supabase Auth session in `localStorage` under `sb-<project-ref>-auth-token`. Normal for SPA. Do not log `access_token`, do not send to third-party services
+- Local dev: `enable_confirmations = false` (`supabase/config.toml`). Before public launch — enable email confirmation or switch to Discord OAuth; verify redirect URLs
+- `auth-widget.js` reloads on `SIGNED_IN` / `SIGNED_OUT` to recompute `myVotes` and redraw cards. Do not remove reload without replacing with explicit refetch
+- OAuth redirect URLs restricted to the list in Supabase Auth
 
 ### CI
 
-- Workflow не выполняет произвольный код из PR **с доступом к секретам**. `pull_request_target` с checkout PR-кода — запрещён.
-- `db-tests.yml` использует локальный Supabase (`supabase start`) и не имеет доступа к секретам. Если добавишь деплой — секреты только через GitHub Secrets, не в открытом виде.
-- Артефакты (логи, сборки) не содержат секретов.
-
-### Перед публичным запуском
-
-Перед тем как открыть голосование для реальных пользователей, проверь:
-
-- [ ] RLS на всех таблицах, включая новые.
-- [ ] RPC `cast_vote` и `admin_*` — права (`revoke ... from anon`, `grant ... to authenticated`).
-- [ ] `cast_vote` всё ещё `revoke ... from anon` — pgTAP-тест `03_cast_vote.test.sql` это проверяет.
-- [ ] `getMyVotes()` для анонима возвращает `{}` (RLS на `votes`).
-- [ ] Storage policies (`furwards-media`): публичное чтение, запись только staff.
-- [ ] OAuth redirect URLs в Supabase Auth — только доверенные origin.
-- [ ] Auth: включить email confirmations (`enable_confirmations = true`) или перейти на Discord OAuth.
-- [ ] `config.js` — только publishable key (`sb_publishable_...`), не `sb_secret_...`. Проверь: `grep -n "sb_secret" config.js` — пусто.
-- [ ] `myVotes` не хранится в `localStorage` (там только Supabase auth token). Проверь в DevTools → Application → Local Storage.
-- [ ] CAPTCHA (Turnstile / hCaptcha) перед `cast_vote`.
-- [ ] Rate limiting перед `cast_vote` (Edge Function или Cloudflare Worker).
-- [ ] Мониторинг аномалий (всплеск голосов, массовая регистрация).
-- [ ] План реакции на инцидент: кто отключает голосование, как откатываются результаты.
-- [ ] `supabase test db` — зелёный.
-- [ ] Все миграции применены в production (`supabase db push`).
-- [ ] Нет незакоммиченных секретов и не удалённых из истории файлов (`.env`, старые ключи, `sb_secret_...`).
-- [ ] `supabase/snippets/` в `.gitignore` и не в репозитории.
+- Workflows must not run arbitrary PR code **with access to secrets**. `pull_request_target` with PR code checkout — forbidden
+- `db-tests.yml` runs local Supabase (`supabase start`), no secrets access. If deploying — secrets via GitHub Secrets only
+- Artifacts (logs, builds) must not contain secrets
 
 ---
 
-## Ответственность исследователей
+## Pre-launch checklist
 
-Мы ожидаем от исследователей безопасности:
+Before opening voting to real users:
 
-- **Действовать добросовестно** — не изменять данные других пользователей, не удалять контент, не создавать помех работе сервиса.
-- **Не использовать** найденную уязвимость для получения выгоды.
-- **Не публиковать** детали до согласованной даты.
-- **Не атаковать** production сверх необходимого для воспроизведения. Локальный стек (`supabase start`) — идеальная среда для экспериментов.
-- **Не перебирать** чужие аккаунты и не пытаться получить доступ к данным других пользователей за пределами PoC.
-- **Не пытайся получить `sb_secret_...` через frontend** — его там нет. Если нашёл в репозитории — это утечка, сообщи приватно.
-
-Если ты не уверен, разрешено ли конкретное действие — спроси до, а не после.
+- [ ] RLS on all tables, including new ones
+- [ ] `cast_vote` and `admin_*` RPCs — `revoke ... from anon`, `grant ... to authenticated`
+- [ ] `cast_vote` still revoked from anon — `03_cast_vote.test.sql` verifies
+- [ ] `getMyVotes()` returns `{}` for anon (RLS on `votes`)
+- [ ] Storage policies (`furwards-media`): public read, write admin-only
+- [ ] OAuth redirect URLs in Supabase Auth — trusted origins only
+- [ ] Auth: email confirmations enabled (`enable_confirmations = true`) or switched to Discord OAuth
+- [ ] `config.js` — publishable key only. Verify: `grep -n "sb_secret" config.js` returns nothing
+- [ ] `myVotes` is not in `localStorage` (only the Supabase auth token there)
+- [ ] CAPTCHA (Turnstile / hCaptcha) before `cast_vote`
+- [ ] Rate limiting before `cast_vote` (Edge Function or Cloudflare Worker)
+- [ ] Anomaly monitoring (vote spikes, mass registration)
+- [ ] Incident response plan: who disables voting, how results are rolled back
+- [ ] `supabase test db` — green (8 files / 78 tests)
+- [ ] All migrations applied to production (`supabase db push`)
+- [ ] No uncommitted secrets, none in git history (`.env`, old keys, `sb_secret_...`)
+- [ ] `supabase/snippets/` in `.gitignore` and absent from repo
 
 ---
 
-## Контакты
+## Researcher responsibilities
 
-- **GitHub Security Advisories:** [github.com/maxgog/furawards/security/advisories](https://github.com/maxgog/furawards/security/advisories)
-- **Telegram (приватно):** [@maxupshurlive](https://t.me/maxupshurlive)
-- **GitHub Issues (для не-security вопросов):** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furawards/issues)
+- **Act in good faith** — do not modify others' data, delete content, or disrupt the service
+- **Do not profit** from the vulnerability
+- **Do not publish** details before the agreed date
+- **Do not attack production** beyond what's needed to reproduce. Local stack (`supabase start`) is the ideal environment
+- **Do not enumerate** other users' accounts or access their data beyond PoC
+- **Do not attempt to extract `sb_secret_...` via frontend** — it is not there. If you find it in the repository — that's a leak, report privately
+
+When unsure whether an action is allowed — ask first.
 
 ---
 
-## Спасибо
+## Contact
 
-Спасибо всем, кто помогает делать Furwards безопаснее. Каждое сообщение — даже если оно оказывается «вне скоупа» — помогает нам лучше понимать модель угроз и укреплять защиту.
+- **GitHub Security Advisories:** [github.com/maxgog/furwards/security/advisories](https://github.com/maxgog/furwards/security/advisories)
+- **GitHub Issues (non-security):** [github.com/maxgog/furwards/issues](https://github.com/maxgog/furwards/issues)

@@ -1,155 +1,229 @@
-# База данных Furwards
+# Furwards Database
 
-PostgreSQL в Supabase. Схема собирается из миграций в `supabase/migrations/` — применяется с нуля через `supabase db reset`. Ручные правки схемы через SQL Editor **не** являются источником истины.
+Furwards uses **PostgreSQL with Supabase**.
 
-Связанные документы: [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [CONTENT_GUIDE.md](./CONTENT_GUIDE.md).
+The database schema is managed through migrations in `supabase/migrations/`. Migrations are the single source of truth. Do not modify the production schema manually through the SQL Editor.
 
----
+Related documentation:
 
-## 1. Миграции
-
-Применяются в лексикографическом порядке имён:
-
-| Файл | Что содержит |
-|---|---|
-| `20261124000000_bootstrap_extensions.sql` | Расширения `pgcrypto` и `pgtap` в схеме `extensions`. Bootstrap-шаг перед базовой схемой. |
-| `20261125000000_initial_schema.sql` | Базовая схема: таблицы, enum (`user_role`, `season_status`, `gallery_media_type`), индексы, RLS, `cast_vote` (ранняя версия), Storage bucket `furwards-media`, `protect_profile_role`. |
-| `20261125000001_votes_immutable_and_results.sql` | Неизменяемый `cast_vote` (insert-only, `for share` на сезоне), `admin_vote_results`, `public_vote_results` с `security_barrier`. |
-| `20261125000002_staff_and_visibility.sql` | `is_staff` → `is_admin` (роль `moderator` лишена привилегий), `is_admin` доступна `anon`, политики на активные категории и одобренных номинантов, индекс `votes_voter_idx`. |
-| `20261125000003_delete_protection.sql` | Триггер `prevent_delete_with_votes` (запрет удаления сущностей с голосами). |
-| `20261125000004_publication.sql` | `publish_season_results` — идемпотентная публикация результатов. |
-| `20261125000005_updated_at_triggers.sql` | `set_updated_at` и триггеры на `seasons`, `categories`, `fursonas`. |
-| `20261125000006_handle_new_user.sql` | Финальная версия `handle_new_user` с md5-fallback для `username`. |
-| `20261125000007_admin_audit_log.sql` | Таблица `admin_audit_log` и её RLS-политика. |
-| `20261226000000_venue_and_banner.sql` | `categories.banner_url`, venue-поля (`venue_kind`, `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`, `ceremony_starts_at`, `ceremony_ends_at`) и enum `venue_kind` на `seasons`, view `season_ceremony`. |
-
-### Правила
-
-- Не переименовывай уже применённые миграции.
-- Не переписывай их содержимое — пиши новую миграцию.
-- Новая таблица с пользовательскими данными → RLS → тесты.
-- Новая RPC → `revoke ... from anon`, `grant ... to authenticated` → тесты.
-- Новые расширения — в `bootstrap_extensions.sql` (или новой bootstrap-миграции с датой раньше остальных).
-- Новая миграция → `supabase db reset --no-seed && supabase test db` должно быть зелёным.
+- [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md)
+- [ARCHITECTURE.md](./ARCHITECTURE.md)
+- [CONTENT_GUIDE.md](./CONTENT_GUIDE.md)
 
 ---
 
-## 2. Таблицы
+## 1. Migrations
 
-| Таблица | Назначение | Ключевые связи |
-|---|---|---|
-| `profiles` | Аккаунт и роль пользователя | `auth.users.id` |
-| `seasons` | Год, статус, окно голосования, церемония | — |
-| `categories` | Номинации сезона | `season_id → seasons.id` |
-| `fursonas` | Переиспользуемые публичные профили | — |
-| `social_links` | Ссылки профиля | `fursona_id → fursonas.id` |
-| `gallery_items` | Портфолио профиля | `fursona_id → fursonas.id` |
-| `nominees` | Участие fursona в категории сезона | `season_id`, `category_id`, `fursona_id` |
-| `votes` | Голос пользователя | `season_id`, `category_id`, `nominee_id`, `voter_id` |
-| `admin_audit_log` | История административных действий | `actor_id → auth.users.id` |
+Migrations are applied in lexicographical order.
 
-### Поля, которые важно знать
+| Migration | Description |
+| --- | --- |
+| `20261124000000_bootstrap_extensions.sql` | Installs `pgcrypto` and `pgtap`. |
+| `20261125000000_initial_schema.sql` | Initial tables, enums, indexes, RLS, `cast_vote`, Storage bucket and profile role protection. |
+| `20261125000001_votes_immutable_and_results.sql` | Immutable voting, `admin_vote_results` and `public_vote_results`. |
+| `20261125000002_staff_and_visibility.sql` | Admin role model, public visibility policies and voter index. |
+| `20261125000003_delete_protection.sql` | Prevents deleting seasons, categories and nominees with votes. |
+| `20261125000004_publication.sql` | Adds `publish_season_results`. |
+| `20261125000005_updated_at_triggers.sql` | Automatic `updated_at` triggers. |
+| `20261125000006_handle_new_user.sql` | Creates profiles after user registration. |
+| `20261125000007_admin_audit_log.sql` | Adds the administrative audit log. |
+| `20261226000000_venue_and_banner.sql` | Adds category banners, ceremony venue fields and `season_ceremony`. |
+| `20261226000001_admin_rpc.sql` | Adds administrative CRUD RPCs and audit logging. |
+| `20261226000002_admin_voting_control.sql` | Adds voting controls, season archiving and fursona participation lookup. |
+
+### Migration rules
+
+- Never rename or rewrite an applied migration.
+- Add schema changes through new migrations.
+- New tables with user data require RLS policies and tests.
+- New RPCs must explicitly revoke access from `public` and `anon`, then grant it to `authenticated`.
+- Run database tests after every migration:
+
+```bash
+supabase db reset --no-seed
+supabase test db
+```
+
+---
+
+## 2. Tables
+
+| Table | Purpose |
+| --- | --- |
+| `profiles` | User accounts and roles. |
+| `seasons` | Award seasons, voting periods and ceremony details. |
+| `categories` | Award categories within a season. |
+| `fursonas` | Reusable public fursona profiles. |
+| `social_links` | Social links associated with a fursona. |
+| `gallery_items` | Fursona portfolio items. |
+| `nominees` | Fursona participation in a season category. |
+| `votes` | Immutable user votes. |
+| `admin_audit_log` | Administrative action history. |
+
+### Important fields and constraints
 
 **`profiles`**
 
-- `id` — 1:1 с `auth.users.id`, `on delete cascade`.
-- `role` — `voter` (по умолчанию) или `admin`. Значение `moderator` остаётся в enum для совместимости, но **не даёт привилегий**.
-- `username` — уникальный, формат `^[a-zA-Z0-9_.-]{2,32}$`. Fallback при регистрации — `'user_' || left(md5(id::text), 20)`.
+- `id` references `auth.users.id`.
+- `role` is `voter` by default or `admin`.
+- `moderator` remains in the enum for compatibility but grants no privileges.
+- `username` is unique and must match `^[a-zA-Z0-9_.-]{2,32}$`.
 
 **`seasons`**
 
-- `year` — уникальный, `2000..2200`.
-- `slug` — уникальный.
-- `status` — `draft`, `nominations`, `voting`, `completed`, `archived`.
-- `voting_starts_at`, `voting_ends_at` — окно голосования. Проверяется на сервере через `now()`.
-- `results_published_at` — выставляется **явно** через `publish_season_results()`. Не при старте голосования.
-- `venue_kind` — enum `online` / `offline` / `hybrid`, режим проведения церемонии.
-- `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url` — описание площадки. `venue_country_code` — ISO 3166-1 alpha-2 (uppercase).
-- `ceremony_starts_at`, `ceremony_ends_at` — время церемонии. Независимо от окна голосования.
-- Ограничения: `voting_ends_at > voting_starts_at`, `ceremony_ends_at > ceremony_starts_at`, форматы URL и country code (если заданы).
+- `year` and `slug` are unique.
+- `status`: `draft`, `nominations`, `voting`, `completed`, `archived`.
+- `voting_starts_at` and `voting_ends_at` define the voting period.
+- `results_published_at` is set explicitly when results are published.
+- `venue_kind`: `online`, `offline` or `hybrid`.
+- Venue fields: `venue_name`, `venue_address`, `venue_city`, `venue_country_code`, `venue_url`.
+- Ceremony fields: `ceremony_starts_at`, `ceremony_ends_at`.
+- The country code uses ISO 3166-1 alpha-2 format.
 
 **`categories`**
 
-- `UNIQUE (season_id, slug)` — slug уникален в пределах сезона.
-- `UNIQUE (id, season_id)` — для составного FK из `nominees`.
-- `is_active` — неактивные категории не видны публично и не принимают голоса.
-- `banner_url` — баннер/обложка категории (nullable), формат URL или относительного пути.
+- `UNIQUE (season_id, slug)`.
+- `is_active` controls public visibility and voting availability.
+- `banner_url` stores an optional category banner.
 
 **`fursonas`**
 
-- `slug` — уникальный глобально.
-- Переиспользуется между сезонами и категориями.
+- `slug` is globally unique.
+- Fursona profiles can be reused across seasons and categories.
 
 **`nominees`**
 
-- `UNIQUE (season_id, category_id, fursona_id)` — один fursona не может быть дважды в одной категории сезона.
-- `UNIQUE (id, season_id, category_id)` — для составного FK из `votes`.
-- `is_approved` — до проверки `false`, после — `true`.
-- Составной FK `nominees_category_season_fk` → `categories(id, season_id)`.
+- `UNIQUE (season_id, category_id, fursona_id)`.
+- `is_approved` must be explicitly enabled before a nominee becomes publicly visible.
+- Composite foreign keys ensure that a nominee belongs to the specified season and category.
 
 **`votes`**
 
-- `UNIQUE (season_id, category_id, voter_id)` — один голос на пользователя в категории.
-- Составной FK `votes_nominee_fk (nominee_id, season_id, category_id)` → `nominees(id, season_id, category_id)` — нельзя проголосовать за номинанта из другой категории или сезона.
-- `voter_id` → `auth.users.id` `on delete cascade`.
-- **Нет политики на прямой `INSERT/UPDATE/DELETE`** — запись только через `cast_vote()`.
+- `UNIQUE (season_id, category_id, voter_id)`.
+- Composite foreign keys prevent voting for a nominee from another category or season.
+- Votes cannot be updated or deleted through the application.
+- Votes can only be created through `cast_vote()`.
 
 **`admin_audit_log`**
 
-- `actor_id`, `action`, `entity_type`, `entity_id`, `payload` (jsonb), `created_at`.
-- RLS: `select` только для `admin`.
-- `insert` — через RPC (по мере появления `admin_*` функций), не напрямую из клиента.
+- Stores `actor_id`, `action`, `entity_type`, `entity_id`, `payload` and `created_at`.
+- Only administrators can read the audit log.
+- Administrative actions are logged through RPC functions.
 
 ---
 
-## 3. Основные правила целостности
+## 3. Integrity Rules
 
-- Год сезона уникален.
-- Slug категории уникален в пределах сезона.
-- Slug профиля уникален глобально.
-- Один fursona не может быть добавлен дважды в одну категорию одного сезона.
-- Один пользователь имеет **один неизменяемый голос** в категории сезона. После записи изменить или отозвать нельзя.
-- Составной FK голоса не позволит проголосовать за номинанта из другой категории или сезона.
-- Сезон, категория или номинант с голосами **не могут быть удалены** (триггер `prevent_delete_with_votes`). Используй `archived`.
-- Пользователь не может повысить себе роль (триггер `protect_profile_role`).
-- Окно голосования: `voting_ends_at > voting_starts_at`, если оба заданы.
-- Окно церемонии: `ceremony_ends_at > ceremony_starts_at`, если оба заданы.
+- A season year must be unique.
+- Category slugs must be unique within a season.
+- Fursona slugs must be globally unique.
+- A fursona can only appear once in a category within a season.
+- Each authenticated user can cast **one immutable vote per category per season**.
+- Votes cannot be changed or withdrawn.
+- Seasons, categories and nominees with existing votes cannot be deleted.
+- Seasons with votes should be archived instead of deleted.
+- Users cannot change their own role.
+- Voting and ceremony end times must be later than their respective start times.
 
 ---
 
-## 4. Функции (RPC)
+## 4. RPC Functions
 
-| Функция | Кто может вызвать | Назначение |
-|---|---|---|
-| `cast_vote(uuid, uuid, uuid)` | `authenticated` (не `anon`) | Записать голос. Атомарная проверка сезона, категории, номинанта, времени. |
-| `admin_vote_results(uuid)` | `authenticated` + `is_admin()` | Live-счётчики по сезону. |
-| `publish_season_results(uuid)` | `authenticated` + `is_admin()` | Перевести сезон в `completed`, выставить `results_published_at`. Идемпотентна. |
-| `is_admin()` | `authenticated`, `anon` | `true` для `admin`. Без `auth.uid()` возвращает `false`. |
-| `is_staff()` | `authenticated`, `anon` | Синоним `is_admin()` в двух-ролевой модели. |
+All administrative RPC functions require an authenticated administrator.
 
-### `cast_vote`
+They use `SECURITY DEFINER`, validate administrator access with `auth.uid()` and `is_admin()`, and are executable by `authenticated` users only.
 
-Проверки:
+### Voting
 
-| Условие | SQLSTATE | Сообщение |
-|---|---|---|
-| `auth.uid() IS NULL` | `28000` | `Authentication required` |
-| Сезон не найден | `P0002` | `Season not found` |
-| `status <> 'voting'` | `55000` | `Voting is not open` |
-| `now() < voting_starts_at` | `55000` | `Voting has not started` |
-| `now() >= voting_ends_at` | `55000` | `Voting has ended` |
-| Категория неактивна или из другого сезона | `22023` | `Category is not active in this season` |
-| Номинант не одобрен или из другой категории | `22023` | `Nominee is not available in this category` |
-| Повторный голос | `23505` | `You have already voted in this category` |
+| Function | Description |
+| --- | --- |
+| `cast_vote(uuid, uuid, uuid)` | Records an immutable vote. |
+| `admin_vote_results(uuid)` | Returns live vote counts to administrators. |
 
-Сезон блокируется `for share` на время проверки и вставки — защита от гонки с администратором, который закрывает голосование.
+`cast_vote()` validates:
 
-### `publish_season_results`
+- Authentication.
+- Season existence and `voting` status.
+- Voting start and end times.
+- Category activity and season ownership.
+- Nominee approval and category ownership.
+- Duplicate votes.
 
-- Проверяет `is_admin()`.
-- Переводит `status` в `completed`, выставляет `results_published_at = coalesce(results_published_at, now())`.
-- Работает только для `status in ('voting', 'completed')`. Для `draft` / `nominations` — `P0002`.
-- Идемпотентна: повторный вызов на уже опубликованном сезоне не падает и не меняет `results_published_at`.
+Important SQLSTATE codes:
+
+| SQLSTATE | Meaning |
+| --- | --- |
+| `28000` | Authentication required. |
+| `42501` | Administrator access required. |
+| `P0002` | Requested entity not found. |
+| `22023` | Invalid input or business rule violation. |
+| `55000` | Voting is not available. |
+| `23505` | Duplicate vote. |
+
+The season row is locked during vote validation and insertion to prevent race conditions when voting is closed.
+
+### Season management
+
+| Function | Description |
+| --- | --- |
+| `admin_list_seasons()` | Lists all seasons, including drafts and archived seasons. |
+| `admin_get_season(uuid)` | Returns a season with nested categories, nominees and fursona data. |
+| `admin_create_season(...)` | Creates a season. |
+| `admin_update_season(...)` | Updates season details, status and ceremony information. |
+| `admin_open_voting(uuid, integer)` | Opens voting for a specified number of days. |
+| `admin_close_voting(uuid)` | Closes voting and changes the status to `completed`. |
+| `admin_archive_season(uuid)` | Archives a completed or currently voting season. |
+| `publish_season_results(uuid)` | Publishes results and completes the season. |
+| `admin_unpublish_results(uuid)` | Hides previously published results. |
+
+`admin_open_voting()`:
+
+- Accepts a duration between 1 and 365 days.
+- Sets `voting_starts_at` and `voting_ends_at`.
+- Clears `results_published_at`.
+- Automatically closes any other season currently in `voting` status.
+- Logs all changes to `admin_audit_log`.
+
+Closing voting does **not** publish results. Publication is a separate administrative action.
+
+### Category management
+
+| Function | Description |
+| --- | --- |
+| `admin_create_category(...)` | Creates a category. |
+| `admin_update_category(...)` | Updates category details, banner, order and activity status. |
+
+### Nominee management
+
+| Function | Description |
+| --- | --- |
+| `admin_add_nominee(...)` | Adds a fursona to a category. |
+| `admin_set_nominee_approved(uuid, boolean)` | Approves or unapproves a nominee. |
+| `admin_delete_nominee(uuid)` | Deletes a nominee if it has no votes. |
+
+New nominees are created with `is_approved = false`. Approval must be explicit.
+
+### Fursona management
+
+| Function | Description |
+| --- | --- |
+| `admin_list_fursonas(text)` | Searches fursona profiles for the nominee picker. |
+| `admin_create_fursona(...)` | Creates a fursona profile. |
+| `admin_update_fursona(...)` | Updates a fursona profile. |
+| `admin_get_fursona_participation(uuid)` | Lists a fursona's nominations across seasons, including approval status and vote counts. |
+
+### Administrative security
+
+All administrative RPCs:
+
+- Require a valid authenticated user.
+- Check `is_admin()`.
+- Reject anonymous and non-administrator calls.
+- Use `SECURITY DEFINER` with `search_path = public`.
+- Revoke execution from `public` and `anon`.
+- Grant execution to `authenticated`.
+
+Write operations are recorded in `admin_audit_log`.
 
 ---
 
@@ -157,300 +231,392 @@ PostgreSQL в Supabase. Схема собирается из миграций в
 
 ### `public_vote_results`
 
-- Возвращает `(season_id, category_id, nominee_id, vote_count)`.
-- Строки появляются только при `status in ('completed', 'archived')` **и** `results_published_at IS NOT NULL`.
-- `security_barrier = true` — защита от обхода RLS через view.
-- `grant select` для `anon`, `authenticated`.
-- До публикации возвращает 0 строк для активного сезона — это ожидаемо.
+Returns aggregated results:
+
+`(season_id, category_id, nominee_id, vote_count)`
+
+Results are visible only when:
+
+- Season status is `completed` or `archived`.
+- `results_published_at IS NOT NULL`.
+
+The view uses `security_barrier = true` and grants `SELECT` to `anon` and `authenticated`.
+
+Before publication, the view returns no rows for the season.
 
 ### `season_ceremony`
 
-- Возвращает `(season_id, year, title, status, ceremony_starts_at, ceremony_ends_at, venue jsonb)`.
-- `venue` — объект `{ kind, name, address, city, country_code, url }` без null-полей (`jsonb_strip_nulls`). Если церемония не задана — `{}`.
-- `security_barrier = true` — наследует видимость `seasons` (не-`draft`).
-- `grant select` для `anon`, `authenticated`.
-- Удобна для фронтенда, чтобы не знать раскладку venue-колонок.
+Returns:
+
+- `season_id`
+- `year`
+- `title`
+- `status`
+- `ceremony_starts_at`
+- `ceremony_ends_at`
+- `venue` (`jsonb`)
+
+The `venue` object contains available venue fields without null values.
 
 ---
 
-## 6. Триггеры
+## 6. Triggers
 
-| Триггер | Таблица | Назначение |
-|---|---|---|
-| `protect_profile_role_before_update` | `profiles` | Запрет смены `role` не-администратором |
-| `prevent_delete_season_with_votes` | `seasons` | Запрет удаления сезона с голосами |
-| `prevent_delete_category_with_votes` | `categories` | Запрет удаления категории с голосами |
-| `prevent_delete_nominee_with_votes` | `nominees` | Запрет удаления номинанта с голосами |
-| `set_updated_at_seasons` | `seasons` | Автообновление `updated_at` |
-| `set_updated_at_categories` | `categories` | Автообновление `updated_at` |
-| `set_updated_at_fursonas` | `fursonas` | Автообновление `updated_at` |
-| `on_auth_user_created` | `auth.users` | Автосоздание профиля при регистрации |
+| Trigger | Table | Purpose |
+| --- | --- | --- |
+| `protect_profile_role_before_update` | `profiles` | Prevents unauthorized role changes. |
+| `prevent_delete_season_with_votes` | `seasons` | Protects seasons with votes. |
+| `prevent_delete_category_with_votes` | `categories` | Protects categories with votes. |
+| `prevent_delete_nominee_with_votes` | `nominees` | Protects nominees with votes. |
+| `set_updated_at_seasons` | `seasons` | Updates `updated_at`. |
+| `set_updated_at_categories` | `categories` | Updates `updated_at`. |
+| `set_updated_at_fursonas` | `fursonas` | Updates `updated_at`. |
+| `on_auth_user_created` | `auth.users` | Creates a profile after registration. |
 
 ---
 
-## 7. RLS-политики
+## 7. Row Level Security
 
-### `profiles`
+RLS is enabled for application tables.
 
-- `Profiles are viewable by owner or staff` — `select` для владельца или staff.
-- `Admins manage profiles` — `all` для `admin`.
-- `Users update own profile` — `update` только своего профиля.
-- Роль защищена триггером `protect_profile_role`.
-
-### `seasons`, `categories`, `nominees`
-
-- `Staff manage *` — `all` для `is_staff()`.
-- Публичное чтение — только для не-`draft` сезонов, активных категорий и одобренных номинантов.
-
-### `fursonas`, `social_links`, `gallery_items`
-
-- `Staff manage *` — `all` для `is_staff()`.
-- Публичное чтение — `true`.
-
-### `votes`
-
-- `Voters read own votes` — `select` для `voter_id = auth.uid()` или `is_staff()`.
-- **Нет политики на запись** — только через `cast_vote()`.
-
-### `admin_audit_log`
-
-- `Admins read audit log` — `select` для `is_admin()`.
-- `insert` — через RPC, не напрямую.
+| Table | Access rules |
+| --- | --- |
+| `profiles` | Users can read and update their own profiles. Administrators can manage profiles. |
+| `seasons` | Staff can manage seasons. Public users can read non-draft seasons. |
+| `categories` | Staff can manage categories. Public users can read active categories from visible seasons. |
+| `nominees` | Staff can manage nominees. Public users can read approved nominees in active categories. |
+| `fursonas` | Public read access; staff management. |
+| `social_links` | Public read access; staff management. |
+| `gallery_items` | Public read access; staff management. |
+| `votes` | Users can read their own votes. Staff can read all votes. No direct write policies. |
+| `admin_audit_log` | Administrators can read entries. Inserts are performed through RPC functions. |
 
 ### Storage
 
-Bucket `furwards-media`:
+Bucket: `furwards-media`
 
-- `Public can view` — `select` для всех.
-- `Staff can upload / update / delete` — только `is_staff()`.
+- Public read access.
+- Upload, update and delete restricted to staff.
+- Maximum file size: `10 MiB`.
+- Allowed MIME types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`.
 
-Ограничения bucket: `file_size_limit = 10 MiB`, `allowed_mime_types = image/jpeg, image/png, image/webp, image/gif`.
+Store public object URLs in database records.
+
+Private file storage and signed URLs are not currently configured.
 
 ---
 
-## 8. Установка
+## 8. Setup
 
-### Новая локальная БД
+### Local database
+
+Requirements:
+
+- Docker Desktop.
+- Supabase CLI.
+
+Start the local environment:
 
 ```bash
 supabase start
-supabase db reset --no-seed    # применит все миграции с нуля
-supabase test db               # прогонит pgTAP: 6 файлов, 42 теста
 ```
 
-Ожидаемо: `All tests successful`.
+Reset the database and apply all migrations:
 
-### Существующий Supabase project
+```bash
+supabase db reset --no-seed
+```
 
-1. Создай проект в Supabase Dashboard.
-2. Привяжи репозиторий:
+Run database tests:
+
+```bash
+supabase test db
+```
+
+### Existing Supabase project
+
+1. Create a project in the Supabase Dashboard.
+2. Link the repository:
 
 ```bash
 supabase link --project-ref <project-ref>
 ```
 
-1. Применить миграции:
+1. Apply migrations:
 
 ```bash
 supabase db push
 ```
 
-1. В Storage появится bucket `furwards-media`.
-2. В Authentication настрой способ входа и разрешённые redirect URLs.
-3. Назначь администратора (см. ниже).
+1. Configure authentication providers and redirect URLs.
+2. Assign the first administrator manually.
 
-**Не применяй миграции вручную через SQL Editor** — иначе история разойдётся с репозиторием, и следующий `db push` может упасть.
+Do not apply migrations manually through the SQL Editor.
 
-> **Замечание про `pgtap`:** расширение `pgtap` устанавливается миграцией `bootstrap_extensions.sql`. В managed Supabase оно может быть недоступно. Если `supabase db push` падает на `create extension if not exists pgtap` — на staging/prod вынеси установку `pgtap` в отдельную bootstrap-миграцию, которая выполняется с условием, или отключи тесты в CI перед пушем. Локально и в CI `pgtap` работает.
+**Note:** `pgtap` is installed by the bootstrap migration. If it is unavailable in a managed production environment, configure the production migration process separately from the local and CI test setup.
 
-### Seed
+### Seed data
 
-`supabase/seed/seed.sql` — опциональные демо-данные (один сезон `2026` в статусе `nominations`). Применяется при `supabase db reset` (без `--no-seed`). Не содержит реальных номинантов.
+`supabase/seed/seed.sql` contains optional demo data, including a 2026 season in `nominations` status.
+
+It does not contain real nominees.
 
 ---
 
-## 9. Локальная разработка в Docker
+## 9. Local Development
 
-Supabase CLI поднимает backend в Docker-контейнерах. Нужны Docker Desktop и [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
+Useful Make commands:
 
-```bash
-make backend      # только Supabase
-make db-reset     # пересобрать локальную БД по миграциям (сбрасывает данные)
-make up           # Supabase + Nginx (frontend на :8080)
-make down         # остановить всё
-```
+| Command | Description |
+| --- | --- |
+| `make backend` | Starts Supabase services. |
+| `make db-reset` | Resets the local database. |
+| `make up` | Starts Supabase and Nginx. |
+| `make down` | Stops all services. |
 
-| Сервис | URL |
+Local service URLs:
+
+| Service | URL |
 | --- | --- |
 | API (Kong) | `http://127.0.0.1:54321` |
 | PostgreSQL | `127.0.0.1:54322` |
 | Studio | `http://127.0.0.1:54323` |
 | Mailpit | `http://127.0.0.1:54324` |
 
-Конфигурация локального стека — `supabase/config.toml`.
+Configuration: `supabase/config.toml`.
 
-Frontend сейчас остаётся в demo-режиме: читает JSON и хранит выбор в `localStorage`. Наличие запущенного Supabase само по себе не подключает страницу к API — клиентская интеграция и авторизация настраиваются отдельно.
+The frontend currently runs in demo mode:
 
----
+- Reads data from JSON files.
+- Stores selections in `localStorage`.
+- Does not automatically connect to Supabase.
 
-## 10. Назначение администратора
-
-После того как пользователь хотя бы раз зарегистрировался, найди его UUID в Authentication → Users и выполни в SQL Editor:
-
-```sql
-update public.profiles
-set role = 'admin'
-where id = 'UUID_ПОЛЬЗОВАТЕЛЯ';
-```
-
-Не выполняй с непроверенным UUID. Роль `admin` нельзя назначить из браузера: триггер `protect_profile_role` запрещает пользователю повысить собственные привилегии.
-
-Публичной регистрации администраторов нет. Первый администратор назначается вручную.
+Starting the Supabase backend does not enable frontend authentication or API integration. These must be implemented separately.
 
 ---
 
-## 11. Примеры запросов
+## 10. Administrator Setup
 
-### Добавить сезон
+The first administrator must be assigned manually.
+
+1. Register the user.
+2. Open **Authentication → Users** in Supabase.
+3. Copy the user's UUID.
+4. Execute:
 
 ```sql
-insert into public.seasons (year, title, slug, description, status)
-values (2027, 'CLAY AWARDS 2027', '2027', 'Премия 2027 года', 'draft')
-returning id;
+UPDATE public.profiles
+SET role = 'admin'
+WHERE id = '<USER_UUID>';
 ```
 
-### Задать место и время церемонии
+Use only a verified UUID.
+
+Public administrator registration is not available. Users cannot promote themselves because the `protect_profile_role` trigger prevents unauthorized role changes.
+
+---
+
+## 11. Useful SQL Queries
+
+### Create a season
 
 ```sql
-update public.seasons
-set venue_kind = 'offline',
+INSERT INTO public.seasons (year, title, slug, description, status)
+VALUES (
+  2027,
+  'CLAY AWARDS 2027',
+  '2027',
+  '2027 Awards',
+  'draft'
+)
+RETURNING id;
+```
+
+### Configure ceremony details
+
+```sql
+UPDATE public.seasons
+SET venue_kind = 'offline',
     venue_name = 'ConFuzzled',
     venue_address = '123 Example St',
     venue_city = 'London',
     venue_country_code = 'GB',
     venue_url = 'https://confuzzled.org.uk',
     ceremony_starts_at = '2026-05-23 18:00:00+00',
-    ceremony_ends_at   = '2026-05-23 21:00:00+00'
-where id = '<SEASON_UUID>';
+    ceremony_ends_at = '2026-05-23 21:00:00+00'
+WHERE id = '<SEASON_UUID>';
 ```
 
-Для онлайн-церемонии достаточно `venue_kind = 'online'`, `venue_url`, `venue_name` и времени. `address`/`city`/`country_code` оставь пустыми.
+For an online ceremony, use `venue_kind = 'online'` and provide the relevant name, URL and time. Physical address fields can remain empty.
 
-### Добавить категорию
+### Create a category
 
 ```sql
-insert into public.categories
-  (season_id, title, slug, description, icon, banner_url, sort_order, is_active)
-values
-  ('<SEASON_UUID>', 'Фурри-стример года', 'furry-streamer',
-   'Самый яркий стример сезона', '🎥',
-   'https://<project>.supabase.co/storage/v1/object/public/furwards-media/categories/furry-streamer.webp',
-   40, true)
-returning id;
+INSERT INTO public.categories (
+  season_id,
+  title,
+  slug,
+  description,
+  icon,
+  banner_url,
+  sort_order,
+  is_active
+)
+VALUES (
+  '<SEASON_UUID>',
+  'Furry Streamer of the Year',
+  'furry-streamer',
+  'The most outstanding streamer of the season',
+  '🎥',
+  NULL,
+  40,
+  true
+)
+RETURNING id;
 ```
 
-`banner_url` — необязателен; если пусто, страница покажет `icon`.
-
-### Добавить fursona и участие в номинации
+### Create a fursona
 
 ```sql
-insert into public.fursonas (slug, display_name, short_bio, avatar_url)
-values ('fursona-slug', 'Имя', 'Короткое описание',
-        'https://<project>.supabase.co/storage/v1/object/public/furwards-media/avatars/fursona-slug.webp')
-returning id;
-
-insert into public.nominees (season_id, category_id, fursona_id, sort_order, is_approved)
-values ('<SEASON_UUID>', '<CATEGORY_UUID>', '<FURSONA_UUID>', 10, true)
-returning id;
+INSERT INTO public.fursonas (
+  slug,
+  display_name,
+  short_bio,
+  avatar_url
+)
+VALUES (
+  'fursona-slug',
+  'Fursona Name',
+  'Short description',
+  'https://<project>.supabase.co/storage/v1/object/public/furwards-media/avatars/fursona-slug.webp'
+)
+RETURNING id;
 ```
 
-Публикуй номинанта только после проверки данных, выставив `is_approved = true`.
-
-### Открыть голосование
+### Add a nominee
 
 ```sql
-update public.seasons
-set status = 'voting',
-    voting_starts_at = now(),
-    voting_ends_at = now() + interval '7 days',
-    results_published_at = null
-where id = '<SEASON_UUID>';
+INSERT INTO public.nominees (
+  season_id,
+  category_id,
+  fursona_id,
+  sort_order,
+  is_approved
+)
+VALUES (
+  '<SEASON_UUID>',
+  '<CATEGORY_UUID>',
+  '<FURSONA_UUID>',
+  10,
+  false
+)
+RETURNING id;
 ```
 
-`results_published_at` должен оставаться `null` до публикации.
+Approve the nominee only after reviewing the submitted information.
 
-### Опубликовать результаты
+### Open voting
+
+Preferred method — administrative RPC:
 
 ```sql
-select public.publish_season_results('<SEASON_UUID>');
+SELECT public.admin_open_voting('<SEASON_UUID>', 7);
 ```
 
-Или из админ-панели (когда появится). После этого `public_vote_results` начнёт возвращать строки.
+This opens voting for seven days and automatically closes any other active voting season.
 
-### Посмотреть live-статистику (как admin)
+### Close voting
 
 ```sql
-select * from public.admin_vote_results('<SEASON_UUID>');
+SELECT public.admin_close_voting('<SEASON_UUID>');
 ```
 
-### Посмотреть публичные результаты
+Closing voting does not publish results.
+
+### Publish results
 
 ```sql
-select * from public.public_vote_results
-where season_id = '<SEASON_UUID>'
-order by category_id, vote_count desc;
+SELECT public.publish_season_results('<SEASON_UUID>');
 ```
 
-### Посмотреть церемонию
+### View live vote counts
+
+Available to administrators:
 
 ```sql
-select * from public.season_ceremony
-where season_id = '<SEASON_UUID>';
+SELECT *
+FROM public.admin_vote_results('<SEASON_UUID>');
+```
+
+### View public results
+
+```sql
+SELECT *
+FROM public.public_vote_results
+WHERE season_id = '<SEASON_UUID>'
+ORDER BY category_id, vote_count DESC;
+```
+
+### View ceremony details
+
+```sql
+SELECT *
+FROM public.season_ceremony
+WHERE season_id = '<SEASON_UUID>';
 ```
 
 ---
 
-## 12. Изображения
+## 12. Results Visibility
 
-- Загружай файлы в Storage bucket `furwards-media`.
-- В таблицах храни **публичный URL** объекта (`https://<project>.supabase.co/storage/v1/object/public/furwards-media/...`).
-- Лимит — 10 MiB, MIME — `jpeg/png/webp/gif`.
-- Запись в bucket — только `admin`.
-- Не используй внешние изображения без разрешения автора.
-- Для приватных файлов нужен отдельный bucket с signed URLs — в текущей конфигурации не настроено.
+| State | Visibility |
+| --- | --- |
+| Voting in progress | Live vote counts available to administrators only. |
+| Results published | Aggregated results available publicly. |
+| Results unpublished | Public results are hidden again. |
 
----
+Raw `votes` records are not publicly accessible:
 
-## 13. Результаты
-
-- **Во время голосования** live-счётчики доступны только администратору через `admin_vote_results()`.
-- **После публикации** (`status in ('completed', 'archived')` и `results_published_at IS NOT NULL`) агрегаты доступны всем через `public_vote_results`.
-- **Сырые строки `votes`** не видны анонимам; пользователь видит только свой голос; администратор — все.
-
-`public_vote_results` имеет `security_barrier = true` — защита от обхода RLS через view.
+- Voters can read their own votes.
+- Administrators can read all votes.
+- Anonymous users cannot read individual votes.
 
 ---
 
-## 14. Тесты
+## 13. Tests and CI
 
-6 файлов, 42 теста в `supabase/tests/database/`. Покрытие — в [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md#9-тесты).
+Database tests are located in:
 
-Запуск:
+`supabase/tests/database/`
+
+Current documented test suite:
+
+- 6 test files.
+- 42 pgTAP tests.
+
+Run locally:
 
 ```bash
 supabase db reset --no-seed
 supabase test db
 ```
 
-CI: `.github/workflows/db-tests.yml` прогоняет тесты на чистой БД при изменениях в `supabase/**`.
+GitHub Actions workflow:
+
+`.github/workflows/db-tests.yml`
+
+The workflow runs database tests against a clean database when files under `supabase/**` change.
 
 ---
 
-## 15. Что **не** решает схема
+## 14. Security Limitations
 
-- **Sybil-атаки.** Уникальность голоса на пользователя не защищает от множества аккаунтов.
-- **Автоматизированные атаки.** Нужен rate limiting перед `cast_vote`.
-- **Утечка anon key.** Anon key — публичный по дизайну; защита — в RLS.
-- **Компрометация OAuth-провайдера.** Вне нашего контроля.
+The database schema alone does not prevent:
 
-Перед публичным запуском добавь CAPTCHA и rate limiting. Подробнее — [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md#10-что-не-решает-backend).
+- **Sybil attacks:** multiple accounts can still be created by one person.
+- **Automated voting attempts:** rate limiting is required before `cast_vote`.
+- **OAuth provider compromise:** authentication provider security is outside the database's control.
+
+Before public production launch, implement CAPTCHA and rate limiting.
+
+See [BACKEND_IMPLEMENTATION.md](./BACKEND_IMPLEMENTATION.md) for backend security details.

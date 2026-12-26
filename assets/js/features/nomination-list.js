@@ -9,11 +9,25 @@ function renderNominee(nominee, category, index, selectedNomineeId) {
     : `<span class="fursona-name-fallback">${name}</span>`;
   const voted = selectedNomineeId === nominee.id;
   const voteRecorded = Boolean(selectedNomineeId);
+  const owner = nominee.ownerName
+    ? `<p class="fursona-owner">${escapeHtml(nominee.ownerName)}</p>`
+    : "";
+  const description = nominee.description
+    ? `<p class="fursona-description">${escapeHtml(nominee.description)}</p>`
+    : "";
+  const profile = nominee.profileUrl
+    ? `<a class="fursona-link" href="${escapeHtml(nominee.profileUrl)}" target="_blank" rel="noopener noreferrer">Профиль ↗</a>`
+    : "";
 
-  return `<article class="fursona-card${voted ? " has-vote is-open" : ""}" data-nominee-card="${escapeHtml(nominee.id)}">
+  return `<article class="fursona-card${voted ? " has-vote is-open" : ""}" data-nominee-card="${escapeHtml(nominee.id)}" data-name="${name}">
     <div class="fursona-foil" aria-hidden="true"><span>CLAY AWARDS · ${String(index + 1).padStart(2, "0")}</span></div>
     <div class="fursona-photo${nominee.image ? " has-image" : ""}" data-name="${name}">${image}</div>
     <div class="fursona-details">
+      <div class="fursona-card-kicker">УЧАСТНИК</div>
+      <h3>${name}</h3>
+      ${owner}
+      ${description}
+      ${profile}
       <button class="vote-button fursona-vote" type="button" data-vote
         data-category-id="${escapeHtml(category.id)}"
         data-nominee-id="${escapeHtml(nominee.id)}"

@@ -1,10 +1,9 @@
 import { supabase, isSupabaseConfigured } from "./supabase.js";
 
 export async function castVote({ seasonId, categoryId, nomineeId }) {
-  if (!isSupabaseConfigured) throw new Error("Supabase ещё не настроен. Сейчас доступен только демонстрационный режим.");
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError) throw authError;
-  if (!user) throw new Error("Чтобы голосовать, необходимо войти в аккаунт.");
+  if (!isSupabaseConfigured) {
+    throw new Error("Supabase ещё не настроен. Сейчас доступен только демонстрационный режим.");
+  }
   const { data, error } = await supabase.rpc("cast_vote", {
     p_season_id: seasonId, p_category_id: categoryId, p_nominee_id: nomineeId
   });

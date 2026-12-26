@@ -36,7 +36,6 @@ export function initVoting(season, myVotes = {}) {
     if (!button || !panel.contains(button)) return;
 
     const { categoryId, nomineeId } = button.dataset;
-    // Читаем из myVotes, а не из localStorage
     if (votePending || myVotes[categoryId]) return;
 
     const card = button.closest(".fursona-card");
@@ -45,6 +44,7 @@ export function initVoting(season, myVotes = {}) {
     categoryButtons.forEach(categoryButton => {
       categoryButton.disabled = true;
     });
+
     card.classList.add("is-opening");
     status.textContent = "";
     spinner.hidden = false;
@@ -58,36 +58,41 @@ export function initVoting(season, myVotes = {}) {
       dialog.showModal();
       await castVote({ seasonId: season.id, categoryId, nomineeId });
 
-      // ← УДАЛЕНО: saveVote(...) — больше не нужен, голос уже в БД.
-      // Обновляем локальную карту, чтобы повторный клик в этой сессии не прошёл
       myVotes[categoryId] = nomineeId;
 
       categoryButtons.forEach(otherButton => {
-        const isSelected = otherButton.dataset.nomineeId === nomineeId;
+        const label = otherButton.querySelector(".vote-label");
         const otherCard = otherButton.closest(".fursona-card");
+        if (!label || !otherCard) return;
+
+        const isSelected = otherButton.dataset.nomineeId === nomineeId;
         otherButton.setAttribute("aria-pressed", String(isSelected));
-        otherButton.querySelector(".vote-label").textContent = isSelected ? "Голос учтён" : "Голос закрыт";
+        label.textContent = isSelected ? "Голос учтён" : "Голос закрыт";
         otherButton.disabled = true;
         otherCard.classList.toggle("has-vote", isSelected);
         otherCard.classList.toggle("is-open", isSelected);
       });
+
       card.classList.remove("is-opening");
       card.classList.add("is-open", "has-vote");
-      status.textContent = `Голос за «${card.querySelector("h3").textContent}» засчитан.`;
-      spinner.hidden = true;
-      successMark.hidden = false;
-      dialogStatus.textContent = "Голос учтён.";
-      closeButton.hidden = false;
+
+      const name = card.dataset.name || "участника";
+      if (status) status.textContent = `Голос за «${name}» засчитан.`;
+      if (spinner) spinner.hidden = true;
+      if (successMark) successMark.hidden = false;
+      if (dialogStatus) dialogStatus.textContent = "Голос учтён.";
+      if (closeButton) closeButton.hidden = false;
+
     } catch (error) {
       console.error(error);
       card.classList.remove("is-opening");
-      spinner.hidden = true;
-      successMark.hidden = true;
-      closeButton.hidden = false;
+      if (spinner) spinner.hidden = true;
+      if (successMark) successMark.hidden = true;
+      if (closeButton) closeButton.hidden = false;
 
       const message = mapVoteError(error);
-      dialogStatus.textContent = message;
-      status.textContent = message;
+      if (dialogStatus) dialogStatus.textContent = message;
+      if (status) status.textContent = message;
 
       if (!String(error?.message ?? "").includes("already voted")) {
         categoryButtons.forEach(b => { b.disabled = false; });
@@ -101,6 +106,9 @@ export function initVoting(season, myVotes = {}) {
 function mapVoteError(error) {
   const msg = String(error?.message ?? "");
   if (msg.includes("Authentication required")) return "Войдите, чтобы проголосовать.";
+  if (msg.includes("необходимо войти")) return "Войдите, чтобы проголосовать.";
+  if (msg.includes("permission denied")) return "Войдите, чтобы проголосовать.";
+  if (msg.includes("Could not find the function")) return "Войдите, чтобы проголосовать.";
   if (msg.includes("Season not found")) return "Сезон не найден.";
   if (msg.includes("Voting is not open")) return "Голосование не открыто.";
   if (msg.includes("Voting has not started")) return "Голосование ещё не началось.";

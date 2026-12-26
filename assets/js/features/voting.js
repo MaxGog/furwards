@@ -16,7 +16,7 @@ function waitForTransition(element, propertyName, fallbackDuration) {
   });
 }
 
-export function initVoting(season) {
+export function initVoting(season, myVotes = {}) {
   const panel = document.querySelector("#nominees-panel");
   const status = document.querySelector("#vote-status");
   const dialog = document.querySelector("#vote-dialog");
@@ -36,7 +36,8 @@ export function initVoting(season) {
     if (!button || !panel.contains(button)) return;
 
     const { categoryId, nomineeId } = button.dataset;
-    if (votePending || getVotes(season.year)[categoryId]) return;
+    // Читаем из myVotes, а не из localStorage
+    if (votePending || myVotes[categoryId]) return;
 
     const card = button.closest(".fursona-card");
     const categoryButtons = [...panel.querySelectorAll("[data-vote]")]
@@ -56,7 +57,11 @@ export function initVoting(season) {
       await waitForTransition(card.querySelector(".fursona-foil"), "transform", 900);
       dialog.showModal();
       await castVote({ seasonId: season.id, categoryId, nomineeId });
-      saveVote(season.year, categoryId, nomineeId);
+
+      // ← УДАЛЕНО: saveVote(...) — больше не нужен, голос уже в БД.
+      // Обновляем локальную карту, чтобы повторный клик в этой сессии не прошёл
+      myVotes[categoryId] = nomineeId;
+
       categoryButtons.forEach(otherButton => {
         const isSelected = otherButton.dataset.nomineeId === nomineeId;
         const otherCard = otherButton.closest(".fursona-card");

@@ -19,7 +19,6 @@ export async function initAuthWidget() {
       `;
             slot.querySelector("[data-logout]").addEventListener("click", async () => {
                 await supabase.auth.signOut();
-                render();
             });
         } else {
             slot.innerHTML = `<button class="button-secondary" data-login>Войти</button>`;
@@ -33,11 +32,15 @@ export async function initAuthWidget() {
                     ({ error } = await supabase.auth.signUp({ email, password }));
                 }
                 if (error) { alert(error.message); return; }
-                render();
             });
         }
     };
 
     await render();
-    supabase.auth.onAuthStateChange(() => render());
+
+    supabase.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+            window.location.reload();
+        }
+    });
 }

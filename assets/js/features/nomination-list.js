@@ -1,5 +1,3 @@
-import { getVotes } from "../core/storage.js";
-
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[char]));
@@ -28,9 +26,9 @@ function renderNominee(nominee, category, index, selectedNomineeId) {
   </article>`;
 }
 
-function renderNomination(category, year) {
+function renderNomination(category, year, myVotes) {
   const nominees = category.nominees || [];
-  const selectedNomineeId = getVotes(year)[category.id];
+  const selectedNomineeId = myVotes[category.id];
   const cards = nominees.map((nominee, index) =>
     renderNominee(nominee, category, index, selectedNomineeId)
   ).join("");
@@ -44,7 +42,7 @@ function renderNomination(category, year) {
       : `<div class="nominees-empty">В этой номинации пока нет участников.</div>`}`;
 }
 
-export function initNominationList(season) {
+export function initNominationList(season, myVotes = {}) {
   const panel = document.querySelector("#nominees-panel");
   const categoriesById = new Map(season.categories.map(category => [category.id, category]));
 
@@ -76,7 +74,7 @@ export function initNominationList(season) {
         return;
       }
 
-      panel.innerHTML = renderNomination(category, season.year);
+      panel.innerHTML = renderNomination(category, season.year, myVotes);
       panel.dataset.categoryId = categoryId;
       panel.hidden = false;
       panel.scrollIntoView({ behavior: "smooth", block: "start" });

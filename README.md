@@ -1,6 +1,6 @@
 # 🦊 Furwards
 
-[![Database tests](https://github.com/maxgog/furawards/actions/workflows/db-tests.yml/badge.svg)](https://github.com/maxgog/furawards/actions/workflows/db-tests.yml)
+[![Database tests](https://github.com/maxgog/furwards/actions/workflows/db-tests.yml/badge.svg)](https://github.com/maxgog/furwards/actions/workflows/db-tests.yml)
 [![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![Vanilla JS](https://img.shields.io/badge/frontend-Vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -590,7 +590,7 @@ furwards/
 
 - **Организатор:** Hoshi_TC — [Telegram](https://t.me/hoshitc)
 - **Разработчик:** Max Upshur — [Telegram](https://t.me/maxupshurlive)
-- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furawards/issues)
-- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furawards/discussions)
+- **Issues:** [github.com/maxgog/furawards/issues](https://github.com/maxgog/furwards/issues)
+- **Discussions:** [github.com/maxgog/furawards/discussions](https://github.com/maxgog/furwards/discussions)
 
 По вопросам безопасности — приватно, через GitHub profile или Telegram.

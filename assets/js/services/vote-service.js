@@ -23,3 +23,13 @@ export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
 }
+
+export async function getMyVotes(seasonId) {
+  if (!isSupabaseConfigured) return {};
+  const { data, error } = await supabase
+    .from("votes")
+    .select("category_id, nominee_id")
+    .eq("season_id", seasonId);
+  if (error) throw error;
+  return Object.fromEntries(data.map(v => [v.category_id, v.nominee_id]));
+}

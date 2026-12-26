@@ -1,4 +1,4 @@
-import { getVotes, saveVote } from "../core/storage.js";
+import { castVote } from "../services/vote-service.js";
 
 function waitForTransition(element, propertyName, fallbackDuration) {
   return new Promise(resolve => {
@@ -55,7 +55,7 @@ export function initVoting(season) {
     try {
       await waitForTransition(card.querySelector(".fursona-foil"), "transform", 900);
       dialog.showModal();
-      await new Promise(resolve => window.setTimeout(resolve, 650));
+      await castVote({ seasonId: season.id, categoryId, nomineeId });
       saveVote(season.year, categoryId, nomineeId);
       categoryButtons.forEach(otherButton => {
         const isSelected = otherButton.dataset.nomineeId === nomineeId;
@@ -76,15 +76,32 @@ export function initVoting(season) {
     } catch (error) {
       console.error(error);
       card.classList.remove("is-opening");
-      status.textContent = "Голос учтён.";
       spinner.hidden = true;
-      dialogStatus.textContent = "Голос учтён.";
+      successMark.hidden = true;
       closeButton.hidden = false;
-      categoryButtons.forEach(categoryButton => {
-        categoryButton.disabled = false;
-      });
+
+      const message = mapVoteError(error);
+      dialogStatus.textContent = message;
+      status.textContent = message;
+
+      if (!String(error?.message ?? "").includes("already voted")) {
+        categoryButtons.forEach(b => { b.disabled = false; });
+      }
     } finally {
       votePending = false;
     }
   });
+}
+
+function mapVoteError(error) {
+  const msg = String(error?.message ?? "");
+  if (msg.includes("Authentication required")) return "Войдите, чтобы проголосовать.";
+  if (msg.includes("Season not found")) return "Сезон не найден.";
+  if (msg.includes("Voting is not open")) return "Голосование не открыто.";
+  if (msg.includes("Voting has not started")) return "Голосование ещё не началось.";
+  if (msg.includes("Voting has ended")) return "Голосование уже закончилось.";
+  if (msg.includes("Category is not active")) return "Эта категория сейчас неактивна.";
+  if (msg.includes("Nominee is not available")) return "Этот участник недоступен.";
+  if (msg.includes("already voted")) return "Вы уже голосовали в этой категории.";
+  return "Не удалось отправить голос. Попробуйте ещё раз.";
 }

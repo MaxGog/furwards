@@ -16,9 +16,9 @@ Related documentation:
 
 | Method | Location | Use |
 | --- | --- | --- |
-| Admin panel | `admin.html` | Primary method. Validated operations with audit logging. |
+| Admin panel | `/#/admin` | Primary method. Validated operations with audit logging. |
 | SQL Editor | Supabase Studio → SQL Editor | Initial admin setup, bulk imports and recovery. |
-| JSON | `data/` | Frontend fallback without a backend. Voting is unavailable. |
+| JSON | `frontend/public/data/` | Frontend fallback without a backend. Voting is unavailable. |
 
 **Important:** Use one data source per season. Do not mix JSON and database records for the same season.
 
@@ -26,7 +26,7 @@ Related documentation:
 
 ## 2. Admin Panel
 
-Open `http://localhost:8080/admin.html`.
+Open `http://localhost:5173/#/admin` (Vite) or `http://localhost:8080/#/admin` (Docker).
 
 ### Access
 
@@ -45,18 +45,18 @@ WHERE id = (
 
 If the profile role protection trigger blocks this operation, use the initial administrator setup procedure described in [DATABASE.md](./DATABASE.md).
 
-Refresh `admin.html` to open the admin dashboard.
+After assigning the role, return to `/#/admin` and refresh the page.
 
 ### Create a season
 
-1. Open `#seasons`.
+1. Open `/#/admin`.
 2. Use the **Create Season** form.
 3. Enter the year, slug, title and description.
 4. Save the season.
 
 New seasons are created with `draft` status and are not publicly visible.
 
-Select a season to open `#season/:id`.
+Select a season to open `/#/admin/seasons/:seasonId`.
 
 ### Edit a season
 
@@ -80,7 +80,7 @@ Changes are recorded in `admin_audit_log`.
 
 ### Create a category
 
-On `#season/:id`, use the **Create Category** form.
+On the season management page (`/#/admin/seasons/:seasonId`), use the **Add Category** form.
 
 | Field | Description |
 | --- | --- |
@@ -113,7 +113,7 @@ Fursona profiles are reusable across seasons and categories. Do not create dupli
 
 ### Add a nominee
 
-1. Open `#season/:id`.
+1. Open the relevant season at `/#/admin/seasons/:seasonId`.
 2. Expand the relevant category.
 3. Select a fursona from the autocomplete list.
 4. Set its display order.
@@ -155,7 +155,7 @@ Closing voting and publishing results are separate actions.
 - **Close voting:** changes the season status to `completed`.
 - **Publish results:** sets `results_published_at` and makes aggregated results publicly available.
 
-The publication page is available at `#publish/:id`.
+The publication preview is available at `/#/admin/seasons/:seasonId/publish`.
 
 It displays live vote statistics to administrators. Use **Publish Results** to call `publish_season_results()`.
 
@@ -411,7 +411,7 @@ Private media requires a separate private bucket and signed URLs. This is not cu
 
 ## 6. JSON Fallback
 
-When `config.js` has empty `supabaseUrl` or `supabaseAnonKey` values, the frontend loads JSON data from `data/`.
+When `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is not configured, the public frontend loads fallback JSON from `frontend/public/data/`.
 
 **Voting is unavailable in this mode.** Authentication, result publication and admin functionality also require Supabase.
 
@@ -419,9 +419,9 @@ When `config.js` has empty `supabaseUrl` or `supabaseAnonKey` values, the fronte
 
 | File | Purpose |
 | --- | --- |
-| `data/site.json` | Branding, slogan, description, team and contacts. |
-| `data/years.json` | Active season (`activeYear`) and available years. |
-| `data/years/<year>.json` | Season information, categories and nominees. |
+| `frontend/public/data/site.json` | Branding, slogan, description, team and contacts. |
+| `frontend/public/data/years.json` | Active season (`activeYear`) and available years. |
+| `frontend/public/data/years/<year>.json` | Season information, categories and nominees. |
 
 ### Category format
 
@@ -460,17 +460,17 @@ When `config.js` has empty `supabaseUrl` or `supabaseAnonKey` values, the fronte
 
 ### Sponsors and team
 
-- `sponsor` in `data/years/<year>.json` contains `name`, `image` and `imageAlt`.
-- `credits` in `data/site.json` is an array of `{ role, name, url }` objects.
+- `sponsor` in `frontend/public/data/years/<year>.json` contains `name`, `image` and `imageAlt`.
+- `credits` in `frontend/public/data/site.json` is an array of `{ role, name, url }` objects.
 
 ### Images
 
 Current asset locations:
 
-- Nominee banners: `assets/images/2026/nominees/`
-- Logo: `assets/images/2026/clay-awards-logo.webp`
+- Nominee banners: `frontend/public/assets/images/2026/nominees/`
+- Logo: `frontend/public/assets/images/2026/clay-awards-logo.webp`
 
-Use relative paths (`./assets/...`) to support GitHub Pages project sites.
+Public assets are served from the site root (for example `/assets/images/...`). Existing JSON records may continue to use `./assets/...` paths while the app is hosted at the domain root.
 
 ### Fallback limitations
 
@@ -481,7 +481,7 @@ JSON mode does not support:
 - Result publication.
 - Admin panel operations.
 
-When `config.js` is configured, the frontend loads data from Supabase instead of JSON.
+When the Vite Supabase environment variables are configured, the frontend loads season data from Supabase instead of JSON.
 
 ---
 
@@ -521,9 +521,7 @@ When `config.js` is configured, the frontend loads data from Supabase instead of
 - Fursona profile page (`#fursona/:slug`) with full bio, social links and gallery.
 - Audit log viewer in the admin panel.
 - Admin deletion controls for seasons and categories.
-- Fursona editing interface (`admin_update_fursona` is already available).
-- Quick season status controls.
 - CSV import and export.
 - CAPTCHA and rate limiting for `cast_vote`.
 
-Until these features are implemented, use the existing admin panel, SQL Editor or JSON fallback where applicable.
+For the features not listed above (media upload, public fursona profile pages, and an audit-log viewer), use Supabase Studio or the SQL/Storage tools documented here until a dedicated React interface is added.

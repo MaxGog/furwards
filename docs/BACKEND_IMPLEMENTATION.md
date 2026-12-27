@@ -352,7 +352,7 @@ make down         # stop everything
 
 Stack config — `supabase/config.toml`.
 
-The frontend is connected to Supabase: with `config.js` filled, season/categories/nominees come from the DB, auth is Supabase Auth, votes go through `cast_vote`. JSON in `data/` is fallback when `config.js` is empty — **votes do not work** in that mode. Admin panel — `http://localhost:8080/admin.html`.
+The frontend is connected to Supabase: with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured, season/categories/nominees come from the DB, auth is Supabase Auth, votes go through `cast_vote`. JSON in `frontend/public/data/` is fallback when the Vite Supabase variables are absent — **votes do not work** in that mode. Admin panel — `http://localhost:5173/#/admin` in Vite or `http://localhost:8080/#/admin` in Docker.
 
 ---
 
@@ -399,7 +399,7 @@ No public admin registration. `protect_profile_role` blocks a user from raising 
 
 ## 11. Example queries
 
-> In the admin panel all create/update operations go through `admin_*` RPCs (see §4). The SQL below is for SQL Editor, scripts, and understanding the model. The same operations are available in the admin UI (`admin.html`).
+> In the admin panel all create/update operations go through `admin_*` RPCs (see §4). The SQL below is for SQL Editor, scripts, and understanding the model. The same operations are available in the React admin UI (`/#/admin`).
 
 ### Create a season
 

@@ -1,0 +1,9 @@
+import { useState, type FormEvent } from 'react'
+import { X } from 'lucide-react'
+import { useAuth } from './AuthProvider'
+export function AuthDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { signIn } = useAuth(); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
+  if (!open) return null
+  async function submit(event: FormEvent) { event.preventDefault(); setBusy(true); setError(''); try { await signIn(email.trim(), password); onClose() } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось войти') } finally { setBusy(false) } }
+  return <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="icon-button modal-close" onClick={onClose} aria-label="Закрыть"><X /></button><span className="eyebrow">АККАУНТ СООБЩЕСТВА</span><h2 id="auth-title">С возвращением</h2><p>Войдите, чтобы сохранить свой голос.</p><form onSubmit={submit}><label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label><label>Пароль<input type="password" autoComplete="current-password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Не менее 6 символов" /></label>{error && <p className="form-error" role="alert">{error}</p>}<button className="button button-primary button-full" disabled={busy}>{busy ? 'Входим…' : 'Войти / зарегистрироваться'}</button></form><small>Если аккаунта ещё нет, он будет создан при первой попытке входа.</small></section></div>
+}

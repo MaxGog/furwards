@@ -120,7 +120,7 @@ These are requirements, not suggestions. Violation is a potential vulnerability.
 
 - Browser may hold **only** the publishable key (`sb_publishable_...`)
 - `sb_secret_...` (formerly `service_role`), database password, OAuth client secrets — **never** in Git, frontend, or public logs
-- `sb_publishable_...` in `config.js` **is safe to commit** — it ends up in the browser, protection is RLS
+- `VITE_SUPABASE_ANON_KEY` must contain only the publishable/anon key. Vite embeds it in the browser bundle; protection is RLS
 - CI secrets — GitHub Actions Secrets only. Not inline `env:`, not `echo` in logs
 - `.env`, `supabase/.env`, `supabase/.temp/`, `supabase/.branches/`, `supabase/snippets/` — in `.gitignore`. `snippets/` are Studio scratch files with local UUIDs — never commit
 
@@ -138,7 +138,7 @@ These are requirements, not suggestions. Violation is a potential vulnerability.
 ### Server-side checks
 
 - **Never trust client-only checks.** UI can be bypassed (DevTools, curl, script)
-- Client checks in `voting.js` (logged in? already voted?) are UX only. Real protection — `cast_vote` (RPC) and RLS on `votes`
+- Client checks in the React voting UI (logged in? already voted?) are UX only. Real protection — `cast_vote` (RPC) and RLS on `votes`
 - Voting window enforced **server-side** via `now()`, not browser clock
 - Category `is_active`, nominee `is_approved`, season `status` — all checked inside RPCs
 - `results_published_at` not set automatically. Publishing is an explicit admin action
@@ -153,11 +153,11 @@ These are requirements, not suggestions. Violation is a potential vulnerability.
 
 ### Frontend
 
-- User data (names, descriptions, links) escaped before HTML insertion. `innerHTML` with unescaped input — blocker. Project uses `escapeHtml` in `nomination-list.js` and `pages.js`
-- `config.js` holds only `supabaseUrl`, publishable key, `authProvider`. No secrets
+- React renders user-provided text as text nodes by default. Do not use `dangerouslySetInnerHTML` for database content; validate external URLs and preserve safe link attributes.
+- `frontend/.env.local` is ignored by Git and holds local Vite settings. Only the publishable/anon key may use a `VITE_` variable; no secrets
 - Supabase Auth session in `localStorage` under `sb-<project-ref>-auth-token`. Normal for SPA. Do not log `access_token`, do not send to third-party services
 - Local dev: `enable_confirmations = false` (`supabase/config.toml`). Before public launch — enable email confirmation or switch to Discord OAuth; verify redirect URLs
-- `auth-widget.js` reloads on `SIGNED_IN` / `SIGNED_OUT` to recompute `myVotes` and redraw cards. Do not remove reload without replacing with explicit refetch
+- The React `AuthProvider` listens to `onAuthStateChange` and updates the session context. Features that depend on session state must react to that context or explicitly refetch their data.
 - OAuth redirect URLs restricted to the list in Supabase Auth
 
 ### CI
@@ -179,7 +179,7 @@ Before opening voting to real users:
 - [ ] Storage policies (`furwards-media`): public read, write admin-only
 - [ ] OAuth redirect URLs in Supabase Auth — trusted origins only
 - [ ] Auth: email confirmations enabled (`enable_confirmations = true`) or switched to Discord OAuth
-- [ ] `config.js` — publishable key only. Verify: `grep -n "sb_secret" config.js` returns nothing
+- [ ] `frontend/.env.local` is ignored by Git; verify no `sb_secret_` or service-role key is present in source or built `frontend/dist/`.
 - [ ] `myVotes` is not in `localStorage` (only the Supabase auth token there)
 - [ ] CAPTCHA (Turnstile / hCaptcha) before `cast_vote`
 - [ ] Rate limiting before `cast_vote` (Edge Function or Cloudflare Worker)

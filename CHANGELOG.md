@@ -9,6 +9,25 @@ project follows [Semantic Versioning](https://semver.org/).
 > language (Russian). Entries from `[0.4.0]` onward are in English to
 > match the rest of the documentation.
 
+## [Unreleased]
+
+### Changed
+
+**React frontend migration**
+
+- Replaced the Vanilla JS entry points with a React 19 + TypeScript application built by Vite.
+- Added HashRouter routes for the public site, results page, and protected admin workspace.
+- Migrated Supabase access into typed frontend service modules and moved browser configuration to Vite environment variables.
+- Rebuilt public navigation, authentication, category browsing, immutable voting, public results, and admin workflows as React components.
+- Moved fallback JSON and static images into `frontend/public/`.
+- Reworked Docker to build the Vite app and serve the static output through Nginx.
+- Added GitHub Pages build/deploy workflow and updated architecture, content, security, and contribution documentation.
+- Kept Supabase migrations, RLS policies, RPC contracts, and database tests unchanged.
+
+### Removed
+
+- Removed the legacy standalone `index.html`, `admin.html`, `config.js`, and Vanilla JS/CSS frontend from the active application.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

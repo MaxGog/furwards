@@ -1,207 +1,135 @@
-# 🦊 Furwards
+# Furwards
 
 [![Database tests](https://github.com/maxgog/furwards/actions/workflows/db-tests.yml/badge.svg)](https://github.com/maxgog/furwards/actions/workflows/db-tests.yml)
-[![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Vanilla JS](https://img.shields.io/badge/frontend-Vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
+[![Frontend](https://img.shields.io/badge/frontend-React%20%2B%20TypeScript-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Backend](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> Annual community awards platform — nominations, participants, immutable server-side voting, admin panel, public results.
+> Annual community awards platform — seasons, nominations, immutable voting, administration, and published results.
 
-**Furwards** (brand: **CLAY AWARDS**) — a static website backed by Supabase. Seasons, categories, fursonas, nominations, votes and results live in PostgreSQL; business logic sits in RPC functions and RLS policies. No backend server to deploy — the frontend is plain HTML/CSS/JS.
+**Furwards** (public brand: **CLAY AWARDS**) is a React + TypeScript static web application backed by Supabase. PostgreSQL is the source of truth for seasons, participants, nominations, votes, permissions, and results. The frontend is deployed as static assets; no custom application server is required.
 
----
+## Features
 
-## ✨ Features
+- Public awards landing page and category browsing.
+- Supabase email/password authentication.
+- One immutable vote per authenticated user per category, enforced by the `cast_vote` RPC and database constraints.
+- Admin workspace for season and category management, nominee approval, voting controls, fursona directory, and result publication.
+- Public result display only after publication.
+- Administrative audit trail in `admin_audit_log`.
+- JSON fallback content for frontend development without a configured Supabase project. Voting and administration are unavailable in fallback mode.
 
-- **Voting** — one immutable vote per user per category. Window enforced server-side via `now()`; duplicate attempts rejected with `23505`. Anonymous callers cannot invoke the vote RPC (`revoke from anon`).
-- **Admin panel** (`admin.html`) — CRUD for seasons, categories, fursonas, nominees; open/close voting (auto-closes any other voting season); archive; publish/unpublish results; live vote counts; fursona participation view (all nominations across seasons).
-- **Public results** — aggregated counts visible via `public_vote_results` only after an admin publishes them (`status in ('completed','archived')` and `results_published_at is not null`).
-- **Audit trail** — every admin action lands in `admin_audit_log` (who, what, when, payload).
-- **Auth** — Supabase Auth, email + password. Discord OAuth is planned.
-- **Media** — Supabase Storage bucket `furwards-media`; upload/update/delete limited to admins.
-- **JSON fallback** — when `config.js` is empty, the public site reads `data/*.json` for layout work. **Votes don't work** in this mode.
+> **Security note:** the client-side admin check is only a UI gate. RLS and database RPC permissions are the security boundary. Never put a Supabase secret/service-role key in the frontend. CAPTCHA and rate limiting should be evaluated before a broad public launch; see [SECURITY.md](SECURITY.md).
 
-> **Known limitations.** No CAPTCHA or rate limiting yet — a determined actor could register multiple accounts and vote multiple times. Add Turnstile + rate limiting before public launch. See [SECURITY.md](SECURITY.md).
+## Tech stack
 
----
-
-## 🧱 Tech stack
-
-| | |
+| Area | Technology |
 |---|---|
-| Frontend | HTML, CSS, Vanilla JS (ES Modules) |
-| Backend | Supabase — PostgreSQL, Auth, Storage, RLS, RPC |
-| Database | PostgreSQL 17 |
-| Data access | `@supabase/supabase-js` v2 (ESM via jsDelivr) |
-| Tests | pgTAP via Supabase CLI (`supabase test db`) |
+| Frontend | React 19, TypeScript, React Router |
+| Tooling | Vite, ESLint |
+| Backend SDK | `@supabase/supabase-js` v2 |
+| Backend | Supabase, PostgreSQL, Auth, RLS, RPC, views |
+| Hosting | GitHub Pages or Docker + Nginx |
+| Database tests | pgTAP via Supabase CLI |
 | CI | GitHub Actions |
-| Local | Docker Compose (Nginx) + Supabase CLI |
 
----
+## Repository layout
 
-## 🚀 Quick start
+```text
+frontend/              React application and static public assets
+supabase/              SQL migrations, seed data, database tests
+backend/                Reserved for future server-side services
+Dockerfile              Multi-stage frontend build and Nginx runtime
+compose.yaml             Local frontend container
+.github/workflows/       Database tests and GitHub Pages deployment
+docs/                    Architecture and implementation guides
+```
 
-### 1. Requirements
+## Quick start
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) — `brew install supabase/tap/supabase` on macOS, or `npx supabase`
-- `make` (optional)
+### Requirements
 
-On Windows, use WSL2.
+- Node.js 22 or newer
+- npm
+- Docker Desktop and Supabase CLI for local backend development
 
-### 2. Clone and start the stack
+### Frontend
 
 ```bash
-git clone https://github.com/maxgog/furawards.git
-cd furawards
-make up
+git clone https://github.com/MaxGog/furwards.git
+cd furwards
+cd frontend
+cp .env.example .env.local
 ```
 
-First run downloads Supabase images (2–5 min).
+Set the local Supabase URL and public publishable/anon key in `frontend/.env.local`:
 
-| Service | URL |
-| --- | --- |
-| Site | <http://localhost:8080> |
-| Admin | <http://localhost:8080/admin.html> |
-| Studio | <http://127.0.0.1:54323> |
-| Mailpit | <http://127.0.0.1:54324> |
+```dotenv
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_ANON_KEY=sb_publishable_...
+```
 
-### 3. Configure `config.js`
+Install and run:
 
 ```bash
-supabase status
+npm install
+npm run dev
 ```
 
-Copy `Project URL` and `Publishable` key into `config.js`:
-
-```js
-window.FURWARDS_CONFIG = {
-  supabaseUrl: "http://127.0.0.1:54321",
-  supabaseAnonKey: "sb_publishable_...",
-  authProvider: "email"
-};
-```
-
-> **Publishable** key is safe to ship to the browser. **Secret** key (`sb_secret_...`, formerly `service_role`) is for server-side only — never put it in `config.js`.
-
-### 4. Create the first admin
-
-1. Open <http://localhost:8080> → **Войти** → create an account (email + password). The `handle_new_user` trigger creates a `profiles` row with `role = 'voter'`.
-2. Open Studio → SQL Editor and promote yourself:
-
-```sql
-begin;
-  set local session_replication_role = replica;
-  update public.profiles
-  set role = 'admin'
-  where id = (select id from auth.users where email = 'your@email');
-  set local session_replication_role = origin;
-commit;
-```
-
-`session_replication_role = replica` bypasses the `protect_profile_role` trigger — a direct `UPDATE` from the SQL Editor fails because `auth.uid()` is `null` there.
-
-1. Open <http://localhost:8080/admin.html> and sign in.
-
-### Stop
+Vite prints the local development URL. Production validation:
 
 ```bash
-make down
+npm run lint
+npm run build
+npm run preview
 ```
 
-### Other commands
+### Backend
 
-```bash
-make frontend    # Nginx only
-make backend     # Supabase only
-make db-reset    # rebuild local DB from migrations (drops data)
-```
-
-> Always open the site over HTTP, not `file://` — browsers block `fetch` and ES modules from file URLs. The Nginx container serves `.js/.css/.html` with `Cache-Control: no-store`; if you serve the site another way and changes don't appear, hard-reload (Cmd+Shift+R).
-
----
-
-## 🧪 Tests
+From the repository root:
 
 ```bash
 supabase start
-supabase db reset --no-seed    # apply all migrations from scratch
-supabase test db               # run pgTAP
+supabase status
+supabase db reset
+supabase test db
 ```
 
-Expected: `Files=8, Tests=78, Result: PASS`.
+See [DATABASE.md](docs/DATABASE.md) and [BACKEND_IMPLEMENTATION.md](docs/BACKEND_IMPLEMENTATION.md) for schema, RPC, RLS, and local backend details.
 
-CI runs the same on every push and PR touching `supabase/**`. See [CONTRIBUTING.md](CONTRIBUTING.md) for writing new tests.
+### Docker
 
----
-
-## 🌐 Deploy
-
-The frontend is fully static — GitHub Pages or Cloudflare Pages works out of the box. The admin panel is served from the same origin at `/admin.html` (`<meta name="robots" content="noindex">`).
-
-The backend is a managed Supabase project. **Use two projects** — staging and production. Push migrations to staging, verify, then push to production.
+Provide the public Supabase variables to the Docker build, then run:
 
 ```bash
-supabase link --project-ref <staging-ref>
-supabase db push
+export VITE_SUPABASE_URL=http://127.0.0.1:54321
+export VITE_SUPABASE_ANON_KEY=sb_publishable_...
+docker compose up --build -d
 ```
 
-Add your site origin to **Authentication → URL Configuration** in each project. Then set `config.js` with that project's URL and publishable key.
+The site is available at <http://localhost:8080>.
 
-> Never commit `sb_secret_...`, database passwords, or OAuth client secrets. The only key in `config.js` should be the publishable one — it ends up in the browser anyway, protection comes from RLS.
+## GitHub Pages deployment
 
-Detailed steps — [docs/DATABASE.md](docs/DATABASE.md).
+1. In repository **Settings → Pages**, select **GitHub Actions** as the build and deployment source.
+2. Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Add the custom domain file at `frontend/public/CNAME` if the project uses one.
+4. Push to `main`; `.github/workflows/pages.yml` builds `frontend/` and deploys `frontend/dist/`.
 
----
+The app uses `HashRouter`, so public and admin navigation works on static hosting without server-side route rewrites. Admin routes are under `/#/admin`.
 
-## 🗂 Project structure
+## Documentation
 
-```
-furwards/
-├── admin.html                # admin panel — separate entry point, noindex
-├── index.html                # public site
-├── config.js                 # public frontend config
-├── assets/
-│   ├── css/                  # main.css, awards.css, admin.css
-│   └── js/
-│       ├── app.js            # public composition root
-│       ├── core/             # data loading, navigation
-│       ├── pages/            # page renderers
-│       ├── features/         # auth, voting, admin/*
-│       └── services/         # supabase client + repositories
-├── data/                     # JSON fallback when config.js is empty
-├── docs/                     # detailed documentation
-└── supabase/
-    ├── migrations/           # 12 migrations — schema, RLS, RPCs, views
-    ├── seed/                 # optional demo data
-    └── tests/database/       # 8 pgTAP test files
-```
-
----
-
-## 📚 Documentation
-
-- [Architecture](docs/ARCHITECTURE.md) — layers, import rules, data flow
-- [Database](docs/DATABASE.md) — schema, RPCs, RLS, migrations, admin setup
-- [Backend decisions](docs/BACKEND_IMPLEMENTATION.md) — voting model, visibility, audit trail, venue fields
-- [Content guide](docs/CONTENT_GUIDE.md) — managing seasons, categories, fursonas, nominees
-- [Changelog](CHANGELOG.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Backend implementation](docs/BACKEND_IMPLEMENTATION.md)
+- [Database](docs/DATABASE.md)
+- [Content guide](docs/CONTENT_GUIDE.md)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
----
+## License
 
-## 🤝 Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow, conventions, and PR checklist.
-
----
-
-## 📄 License
-
-MIT — see [LICENSE](LICENSE).
-
----
+MIT. See [LICENSE](LICENSE).
 
 ## 💬 Contacts
 
@@ -209,5 +137,3 @@ MIT — see [LICENSE](LICENSE).
 - **Developer:** Max Upshur — [Telegram](https://t.me/maxupshurlive)
 - **Issues:** [github.com/maxgog/furwards/issues](https://github.com/maxgog/furwards/issues)
 - **Discussions:** [github.com/maxgog/furwards/discussions](https://github.com/maxgog/furwards/discussions)
-
-Security reports — private, via GitHub Security Advisories or Telegram.

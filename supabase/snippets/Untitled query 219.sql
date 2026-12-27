@@ -1,0 +1,1 @@
+select id, year, title, status, voting_starts_at, voting_ends_at from public.seasons;

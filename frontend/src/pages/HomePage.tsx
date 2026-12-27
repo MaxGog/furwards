@@ -11,6 +11,29 @@ import './HomeHero.css'
 import './HomeNominations.css'
 import './HomeAbout.css'
 
+type SeasonWithVenue = Season & { venueUrl?: string | null; venueName?: string | null }
+type VotingState = 'voting' | 'ended' | 'nominations' | 'published' | 'archived'
+
+const VOTING_LABELS: Record<VotingState, string> = {
+  voting: 'Голосование идёт',
+  ended: 'Голосование завершено',
+  nominations: 'Сбор номинаций',
+  published: 'Результаты опубликованы',
+  archived: 'Архив',
+}
+
+function getVotingState(season: Season): VotingState {
+  if (season.resultsPublished) return 'published'
+  if (season.status === 'archived') return 'ended'
+  if (season.status === 'nominations' || season.status === 'draft') return 'nominations'
+  if (season.status === 'voting') {
+    const now = Date.now()
+    if (season.votingEndsAt && now >= new Date(season.votingEndsAt).getTime()) return 'ended'
+    return 'voting'
+  }
+  return 'ended'
+}
+
 export function HomePage() {
   const [season, setSeason] = useState<Season | null>(null); const [config, setConfig] = useState<SiteConfig | null>(null); const [votes, setVotes] = useState<VoteMap>({}); const [activeCategory, setActiveCategory] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [pending, setPending] = useState<string | null>(null); const [message, setMessage] = useState('')
   const { user } = useAuth()
@@ -20,8 +43,51 @@ export function HomePage() {
   if (loading) return <div className="page-state"><span className="spinner"/>Загружаем Furwards…</div>
   if (error || !season || !config) return <div className="page-state page-error"><h1>Не удалось загрузить сайт</h1><p>{error}</p><p>Проверьте настройки Supabase или JSON-файлы в frontend/public/data.</p></div>
   const selected = season.categories.find(c => c.id === activeCategory)
+
+  const votingState = getVotingState(season)
+  const sv = season as SeasonWithVenue
+  const venueUrl = sv.venueUrl ?? null
+  const resultsPublished = Boolean(season.resultsPublished)
+
   return <>
-    <section className="hero-section" id="home"><div className="hero-orb hero-orb-one"/><div className="hero-orb hero-orb-two"/><div className="hero-content"><div className="eyebrow hero-eyebrow"><span className="status-dot"/>{config.tagline}</div><p className="hero-overline">THE COMMUNITY AWARDS · {season.year}</p><h1>{config.heroTitle}<br/><em>{config.heroAccent}</em></h1><p className="hero-description">{season.description}</p><div className="hero-buttons"><Link className="button button-primary" to="/#nominations">Выбрать номинацию <ArrowDownRight size={17}/></Link><Link className="button button-ghost" to="/results">Смотреть результаты <ArrowUpRight size={16}/></Link></div><div className="hero-stats"><div><strong>{season.year}</strong><span>СЕЗОН</span></div><div><strong>{season.categories.length}</strong><span>НОМИНАЦИЙ</span></div><div><strong>1</strong><span>ГОЛОС В КАЖДОЙ</span></div></div></div><div className="hero-stamp"><Sparkles/><span>MADE BY<br/>COMMUNITY</span></div></section>
+    <section className="hero-section" id="home">
+      <div className="hero-pattern" aria-hidden="true" />
+      <div className="hero-watermark" aria-hidden="true">{season.title || season.year}</div>
+
+      <div className="hero-content">
+        <div className={`hero-status hero-status-${votingState}`}>
+          <span className="status-dot" />
+          {VOTING_LABELS[votingState]}
+        </div>
+
+        <p className="hero-year">{season.year}</p>
+
+        <h1>{config.heroTitle}<br/><em>{config.heroAccent}</em></h1>
+        <p className="hero-description">{season.description}</p>
+
+        <div className="hero-buttons">
+          {resultsPublished ? (
+              <>
+                <Link className="button button-primary" to="/results">Смотреть результаты <ArrowUpRight size={16}/></Link>
+                <Link className="button button-ghost" to="/#nominations">Выбрать номинацию <ArrowDownRight size={17}/></Link>
+              </>
+          ) : (
+              <>
+                <Link className="button button-primary" to="/#nominations">Выбрать номинацию <ArrowDownRight size={17}/></Link>
+                <Link className="button button-ghost" to="/results">Смотреть результаты <ArrowUpRight size={16}/></Link>
+              </>
+          )}
+          {venueUrl && (
+              <a className="button button-ghost" href={venueUrl} target="_blank" rel="noreferrer">
+                Перейти на площадку <ArrowUpRight size={16}/>
+              </a>
+          )}
+        </div>
+
+        <div className="hero-stats"><div><strong>{season.year}</strong><span>СЕЗОН</span></div><div><strong>{season.categories.length}</strong><span>НОМИНАЦИЙ</span></div><div><strong>1</strong><span>ГОЛОС В КАЖДОЙ</span></div></div>
+      </div>
+      <div className="hero-stamp"><Sparkles/><span>MADE BY<br/>COMMUNITY</span></div>
+    </section>
     <section className="section nominations-section" id="nominations"><div className="section-heading"><div><span className="eyebrow">{season.year} · КАТЕГОРИИ</span><h2>Выбери своего<br/><em>фаворита.</em></h2></div><p>Каждый голос имеет значение. Открой номинацию, познакомься с участниками и поддержи того, кто этого заслуживает.</p></div>{message && <div className="notice" role="status">{message}</div>}<div className="category-grid">{season.categories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''}`} onClick={() => setActiveCategory(activeCategory === category.id ? null : category.id)}><span className="category-number">{String(index + 1).padStart(2, '0')} / {String(season.categories.length).padStart(2, '0')}</span><span className="category-icon">{category.icon || '✳'}</span><span className="category-title">{category.title}</span><span className="category-description">{category.description || 'Участники сообщества'}</span><span className="category-bottom">{category.nominees.length} УЧАСТНИКОВ <ArrowUpRight size={17}/></span></button>)}</div>
       {selected && <section className="nominees-section" aria-live="polite"><div className="nominees-title"><div><span className="eyebrow">НОМИНАЦИЯ · {season.year}</span><h3>{selected.title}</h3></div><span className="nominee-total">{selected.nominees.length} участников</span></div>{selected.nominees.length ? <div className="nominee-grid">{selected.nominees.map((nominee, index) => <NomineeCard key={nominee.id} nominee={nominee} index={index} voted={votes[selected.id] === nominee.id} locked={Boolean(votes[selected.id]) || !isSupabaseConfigured || season.status !== 'voting'} busy={pending === nominee.id} onVote={() => void vote(selected.id, nominee.id, nominee.name)}/>)}</div> : <p className="empty-state">В этой номинации пока нет участников.</p>}</section>}
     </section>

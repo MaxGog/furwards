@@ -1,0 +1,75 @@
+.results-page {
+    min-height: 70vh;
+    padding: 90px clamp(24px, 10vw, 150px);
+}
+.results-page h1 {
+    font-size: clamp(48px, 8vw, 84px);
+    line-height: 1;
+    letter-spacing: -.05em;
+    margin: 24px 0;
+    font-weight: 300;
+}
+.results-page h1 em {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--accent);
+    display: block;
+}
+
+.results-intro {
+    max-width: 600px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.results-locked {
+    margin-top: 50px;
+    padding: 40px;
+    background: var(--panel);
+    border-left: 3px solid var(--accent);
+}
+.results-locked h2 { margin: 12px 0 6px; font-weight: 600; }
+.results-locked p, .result-card > p { color: var(--muted); font-size: 12px; }
+.lock-symbol { font-size: 28px; color: var(--accent); }
+
+.results-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 48px;
+}
+
+.result-card {
+    padding: 24px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+}
+.result-card h2 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    margin-bottom: 16px;
+}
+.result-card ol { list-style: none; margin: 0; padding: 0; }
+.result-card li { padding: 12px 0; border-top: 1px solid var(--line); }
+
+.result-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+}
+.result-line strong { color: var(--accent); font-weight: 700; }
+
+.result-track { height: 4px; background: #303139; margin-top: 8px; }
+.result-track span { display: block; height: 100%; background: var(--accent); }
+
+.winner .result-line span { color: var(--accent); font-weight: 600; }
+
+@media (max-width: 900px) {
+    .results-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .results-page { padding: 70px 21px; }
+    .results-page h1 { font-size: 48px; }
+}

@@ -1,0 +1,78 @@
+.nominee-card {
+    overflow: hidden;
+    background: var(--panel2);
+    border: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    transition: background-color .1s ease;
+}
+.nominee-card:hover { background: #26272e; }
+.nominee-card.is-voted {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.nominee-image {
+    height: 180px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: #2a2c33;
+    color: #777;
+    overflow: hidden;
+}
+.nominee-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.nominee-index {
+    position: absolute;
+    left: 0; top: 0;
+    padding: 8px 12px;
+    background: var(--bg);
+    color: #fff;
+}
+
+.nominee-info {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+.nominee-info .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: .14em;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+.nominee-info h3 {
+    font-size: 18px;
+    margin: 8px 0 0;
+    letter-spacing: -.02em;
+    font-weight: 600;
+}
+.nominee-owner, .nominee-description {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin: 6px 0 0;
+}
+
+.text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--accent);
+    font-size: 11px;
+    margin-top: 10px;
+    font-weight: 600;
+}
+
+.nominee-vote { width: 100%; margin-top: 16px; }
+
+@media (max-width: 640px) {
+    .nominee-image { height: 200px; }
+}

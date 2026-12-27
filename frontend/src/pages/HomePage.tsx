@@ -7,6 +7,9 @@ import { isSupabaseConfigured } from '../services/supabase/client'
 import { useAuth } from '../features/auth/AuthProvider'
 import { NomineeCard } from '../features/nominees/NomineeCard'
 import type { Season, SiteConfig, VoteMap } from '../types'
+import './HomeHero.css'
+import './HomeNominations.css'
+import './HomeAbout.css'
 
 export function HomePage() {
   const [season, setSeason] = useState<Season | null>(null); const [config, setConfig] = useState<SiteConfig | null>(null); const [votes, setVotes] = useState<VoteMap>({}); const [activeCategory, setActiveCategory] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [pending, setPending] = useState<string | null>(null); const [message, setMessage] = useState('')

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { useAuth } from './AuthProvider'
+import './AuthDialog.css'
 
 type AuthMode = 'login' | 'register'
 

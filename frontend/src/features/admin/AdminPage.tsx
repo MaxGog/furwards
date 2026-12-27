@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { isSupabaseConfigured } from '../../services/supabase/client'
 import { isAdmin } from '../../services/vote-service'
 import * as api from '../../services/admin-service'
+import './AdminPage.css'
 
 const statusLabels: Record<string,string> = { draft:'Черновик', nominations:'Номинации', voting:'Голосование', completed:'Завершён', archived:'Архив' }
 export function AdminPage() {

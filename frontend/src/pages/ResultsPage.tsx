@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getActiveSeason } from '../services/season-service'
 import { getPublicResults, isResultsPublished } from '../services/results-service'
 import type { Season } from '../types'
+import './ResultsPage.css'
 export function ResultsPage() {
  const [state,setState]=useState<{season:Season|null;results:any[];published:boolean;error:string}>({season:null,results:[],published:false,error:''})
  useEffect(()=>{let alive=true; (async()=>{try{const season=await getActiveSeason();const published=await isResultsPublished(season.id);const results=published?await getPublicResults(season.id):[];if(alive)setState({season,results,published,error:''})}catch(e){if(alive)setState(s=>({...s,error:e instanceof Error?e.message:'Ошибка загрузки'}))}})();return()=>{alive=false}},[])

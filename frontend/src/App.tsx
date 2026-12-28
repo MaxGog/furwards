@@ -5,7 +5,7 @@ import { SiteLayout } from './components/SiteLayout'
 import { HomePage } from './pages/HomePage'
 import { ResultsPage } from './pages/ResultsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { AdminPage } from './features/admin/AdminPage'
+import { AdminPage } from './pages/AdminPage.tsx'
 import './styles/app.css'
 
 function RouteEffects() {

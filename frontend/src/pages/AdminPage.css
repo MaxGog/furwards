@@ -1,5 +1,5 @@
 .admin-shell {
-    min-height: 100vh;
+    min-height: calc(100vh - 60px);
     display: grid;
     grid-template-columns: 240px 1fr;
     background: var(--bg);
@@ -7,8 +7,8 @@
 
 .admin-sidebar {
     position: sticky;
-    top: 0;
-    height: 100vh;
+    top: 60px;
+    height: calc(100vh - 60px);
     padding: 24px 16px;
     display: flex;
     flex-direction: column;

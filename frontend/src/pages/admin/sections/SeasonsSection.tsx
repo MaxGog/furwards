@@ -1,61 +1,61 @@
-import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronRight, Plus } from 'lucide-react'
-import * as api from '../../../services/admin-service.ts'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ChevronRight, Plus, Search } from 'lucide-react'
 import { statusLabels } from '../utils'
 
 interface Props {
     seasons: any[]
-    run: (action: () => Promise<unknown>, success: string) => Promise<void>
 }
 
-export function SeasonsSection({ seasons, run }: Props) {
-    async function createSeason(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault()
-        const fd = new FormData(e.currentTarget)
-        await run(() => api.adminCreateSeason({
-            year: Number(fd.get('year')),
-            title: String(fd.get('title')),
-            slug: String(fd.get('slug')),
-            description: String(fd.get('description') || ''),
-        }), 'Сезон создан')
-    }
+export function SeasonsSection({ seasons }: Props) {
+    const [query, setQuery] = useState('')
+    const navigate = useNavigate()
+
+    const filtered = seasons.filter(s => {
+        const q = query.trim().toLowerCase()
+        if (!q) return true
+        return s.title.toLowerCase().includes(q) || String(s.year).includes(q)
+    })
 
     return (
-        <>
-            <section className="admin-panel">
-                <div className="panel-heading">
-                    <div><span className="eyebrow">OVERVIEW</span><h2>Сезоны</h2></div>
-                    <span className="admin-count">{seasons.length} всего</span>
+        <section className="admin-panel">
+            <div className="metro-toolbar">
+                <div className="metro-search">
+                    <Search size={16} />
+                    <input
+                        type="text"
+                        placeholder="Поиск по названию..."
+                        value={query}
+                        onChange={e => setQuery(e.target.value)}
+                    />
                 </div>
-                <div className="season-list">
-                    {seasons.map(s => (
-                        <Link to={`/admin/seasons/${s.id}`} className="season-row" key={s.id}>
-                            <div>
-                                <strong>{s.title}</strong>
-                                <small>{s.year} · {s.categories_count ?? 0} номинаций · {s.nominees_count ?? 0} участников</small>
-                            </div>
-                            <span className={`status-pill status-${s.status}`}>
-                                {statusLabels[s.status] || s.status}
-                            </span>
-                            <ChevronRight/>
-                        </Link>
-                    ))}
-                </div>
-            </section>
+                <button
+                    className="metro-btn metro-btn-accent"
+                    onClick={() => navigate('/admin/seasons/new')}
+                >
+                    <Plus size={16} />Создать сезон
+                </button>
+            </div>
 
-            <section className="admin-panel">
-                <div className="panel-heading">
-                    <div><span className="eyebrow">NEW SEASON</span><h2>Создать сезон</h2></div>
-                </div>
-                <form className="admin-form-grid" onSubmit={createSeason}>
-                    <label>Год<input name="year" type="number" min="2000" max="2200" required placeholder="2027"/></label>
-                    <label>Slug<input name="slug" required placeholder="2027"/></label>
-                    <label className="wide">Название<input name="title" required placeholder="CLAY AWARDS 2027"/></label>
-                    <label className="wide">Описание<textarea name="description"/></label>
-                    <button className="button button-primary"><Plus size={16}/>Создать сезон</button>
-                </form>
-            </section>
-        </>
+            <div className="season-list">
+                {filtered.map(s => (
+                    <Link to={`/admin/seasons/${s.id}`} className="season-row" key={s.id}>
+                        <div>
+                            <strong>{s.title}</strong>
+                            <small>
+                                {s.year} · {s.categories_count ?? 0} номинаций · {s.nominees_count ?? 0} участников
+                            </small>
+                        </div>
+                        <span className={`status-pill status-${s.status}`}>
+                            {statusLabels[s.status] || s.status}
+                        </span>
+                        <ChevronRight />
+                    </Link>
+                ))}
+                {filtered.length === 0 && (
+                    <div className="metro-empty">Ничего не найдено</div>
+                )}
+            </div>
+        </section>
     )
 }

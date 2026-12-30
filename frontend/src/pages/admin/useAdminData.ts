@@ -30,7 +30,8 @@ export function useAdminData({
             setSeasons(seasonRows ?? [])
             setFursonas(fursonaRows ?? [])
 
-            if (seasonId) {
+            // seasonId === 'new' — не пытаемся загрузить сезон
+            if (seasonId && seasonId !== 'new') {
                 setSeason(await api.adminGetSeason(seasonId))
             } else if (needNominationsSeason) {
                 const targetId = querySeason ?? (seasonRows?.[0]?.id ?? null)
@@ -40,7 +41,7 @@ export function useAdminData({
                 setSeason(null)
             }
 
-            if (seasonId && needPublishResults) {
+            if (seasonId && seasonId !== 'new' && needPublishResults) {
                 setResults(await api.adminVoteResults(seasonId))
             }
         } catch (e) {

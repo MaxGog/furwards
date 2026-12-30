@@ -1,5 +1,5 @@
 import { Link, Outlet } from 'react-router-dom'
-import { SiteHeader } from './SiteHeader'
+import { SiteHeader } from './SiteHeader.tsx'
 import './SiteLayout.css'
 
 export function SiteLayout() {

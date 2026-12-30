@@ -84,6 +84,15 @@
 .brand-small { font-size: 11px; color: var(--text); }
 .brand-small img { width: 24px; height: 24px; }
 
+.header-user {
+    color: var(--muted);
+    font-size: 11px;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 @media (max-width: 900px) {
     .site-header { height: 56px; gap: 12px; }
     .main-nav { margin-left: 12px; }

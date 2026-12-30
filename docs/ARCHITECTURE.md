@@ -32,8 +32,20 @@ furwards/
 │   ├── src/
 │   │   ├── app/                 # Application composition (future shared providers)
 │   │   ├── components/          # Shared layout and UI components
-│   │   ├── features/            # Auth, nominees, voting, admin
-│   │   ├── pages/               # Route-level public pages
+│   │   ├── features/            # Auth, nominees, voting
+│   │   ├── pages/               # Route-level pages
+│   │   │   ├── AdminPage.tsx    # Admin route entry: auth gate, meta robots
+│   │   │   ├── AdminPage.css    # Admin styles (shared by all sections)
+│   │   │   └── admin/           # Admin workspace modules
+│   │   │       ├── AdminWorkspace.tsx    # Section router + topbar + notices
+│   │   │       ├── useAdminData.ts       # Loading & mutation hook
+│   │   │       ├── utils.ts              # statusLabels, toLocal
+│   │   │       └── sections/
+│   │   │           ├── SeasonsSection.tsx
+│   │   │           ├── SeasonDetailSection.tsx
+│   │   │           ├── NominationsSection.tsx
+│   │   │           ├── FursonasSection.tsx
+│   │   │           └── PublishSection.tsx
 │   │   ├── services/            # Supabase and domain data access
 │   │   ├── styles/              # Global design system and responsive styles
 │   │   ├── types/               # Shared domain types
@@ -85,7 +97,8 @@ furwards/
 - `features/auth/` — Supabase session provider and sign-in dialog.
 - `features/nominees/` — nominee presentation.
 - `features/voting/` — voting UI and interaction logic.
-- `features/admin/` — protected administration workspace.
+- `pages/AdminPage.tsx` — admin **route entry**: Supabase auth check, `is_admin()` capability check, auth gate UI, and the `noindex, nofollow` meta tag for `/admin/*`.
+- `pages/admin/` — admin **workspace modules** (section router, data hook, per-section editors). All admin UI lives under this tree.
 - `pages/` — route-level public pages.
 - `components/` — reusable layout components.
 - `services/` — all Supabase access and domain queries/RPC calls.
@@ -115,9 +128,29 @@ PostgreSQL + RLS + functions + views
 
 - React state owns transient UI state (selected category, pending vote, form state, notices).
 - `AuthProvider` owns the current Supabase session.
+- `useAdminData` owns admin workspace state (loaded `seasons` / `season` / `fursonas` / `results`, plus `busy` / `error` / `notice`). Sections are stateless with respect to data fetching.
 - Persistent domain data remains in PostgreSQL.
 - The frontend does not store votes in `localStorage`.
 - Avoid introducing a global state library unless cross-feature state becomes complex enough to justify it.
+
+### Admin module structure
+
+The admin workspace is intentionally split by concern so sections can be edited without touching each other:
+
+| File | Responsibility |
+|---|---|
+| `pages/AdminPage.tsx` | Route entry. Runs the auth/authorization checks and renders either the gate UI or `<AdminWorkspace />`. |
+| `pages/admin/AdminWorkspace.tsx` | Detects the active section from `useLocation` (`/admin/fursonas`, `/admin/nominations`, `/admin/seasons/:id[/publish]`), pulls data via `useAdminData`, renders the topbar + notices, and dispatches to a section component. |
+| `pages/admin/useAdminData.ts` | Loads `seasons`, `season`, `fursonas`, `results` in one `refresh()` call and exposes a `run(action, success)` wrapper that handles `busy` / `error` / `notice` and re-fetches after mutations. |
+| `pages/admin/utils.ts` | Shared constants and helpers (`statusLabels`, `toLocal`). |
+| `pages/admin/sections/*.tsx` | Presentational + form logic per section. Each receives `run` and the data it needs as props; **no section owns its own fetching**. |
+
+Conventions enforced by this split:
+
+- **Mutations go through `run`.** A section never calls `setBusy` or `setError` itself; it just calls `run(() => api.adminXxx(...), 'Готово')`.
+- **Data shape lives in the hook.** `season`, `fursonas`, `results`, and `seasons` are the single source for every section.
+- **Section entry is stateless.** If a section needs new data, add it to `useAdminData.refresh()` — do not fetch inside the section.
+- **CSS is shared.** One `AdminPage.css` covers all sections; do not fork per-section styles until a real need appears.
 
 ## 5. Backend contract
 

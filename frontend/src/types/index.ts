@@ -42,5 +42,5 @@ export interface SiteConfig {
   aboutTitle: string
   about: string
   footerNote: string
-  credits: Array<{ role: string; name: string; url?: string }>
+  credits: Array<{ role: string; name: string; url?: string, avatar?: string }>
 }

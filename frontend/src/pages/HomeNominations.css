@@ -39,7 +39,7 @@
 }
 
 .category-card {
-    min-height: 240px;
+    min-height: 260px;
     text-align: left;
     padding: 24px;
     display: flex;
@@ -53,9 +53,50 @@
     color: inherit;
     font: inherit;
     transition: background-color .1s ease;
+    font-family: "Segoe UI", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 .category-card:hover { background: #2a2c33; }
 .category-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.category-icon {
+    margin-top: 24px;
+    color: var(--accent);
+    font-size: 64px;
+    line-height: 1;
+    font-weight: 400;
+}
+
+.category-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+    margin-top: 14px;
+}
+
+.category-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 24px;
+}
+.category-bottom svg { color: var(--accent); }
+
+.section-heading h2 {
+    font-size: clamp(36px, 5vw, 64px);
+    letter-spacing: -.05em;
+    line-height: 1.05;
+    margin: 0;
+    font-weight: 300;
+}
+
+.nominees-title h3 {
+    font-size: 32px;
+    letter-spacing: -.04em;
+    margin: 0;
+    font-weight: 600;
+}
 
 .category-card.is-active {
     background: var(--accent);
